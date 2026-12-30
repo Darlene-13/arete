@@ -13,13 +13,31 @@ templ Landing(today time.Time, activity map[time.Time]models.Activity) {
 			@head("The art of becoming")
 		</head>
 		<body class="landing">
-			@flower("landing-flower", today, activity)
+			<a class="landing-door" href="/command-centre" tabindex="-1" aria-hidden="true">
+				@flower("landing-flower", today, activity)
+			</a>
 			<main class="landing-text">
 				<h1 class="landing-name">ARETÉ</h1>
 				<p class="landing-tagline">The art of becoming</p>
-				<a class="landing-enter" href="/command-centre">Enter the Command Centre</a>
+				<div class="meaning">
+					<p class="meaning-word"><dfn lang="grc">ἀρετή</dfn> <span>ah-reh-TAY</span> <em>noun, Ancient Greek</em></p>
+					<p>Excellence of every kind: a person or thing being fully what it is meant to be. For the Greeks it was not a gift you were born with. You became it, through what you did each day.</p>
+				</div>
+				<a class="landing-enter" href="/command-centre">
+					@blossom()
+					<span><strong>Step into today</strong> <small>{ today.Format("Monday, 2 January") }</small></span>
+				</a>
 			</main>
 			<p class="landing-caption">Every petal is a week of { yearOf(today) }. The lightest ones are weeks you recorded, and gold is this one.</p>
 		</body>
 	</html>
+}
+
+templ blossom() {
+	<svg class="blossom" viewBox="-34 -34 68 68" aria-hidden="true">
+		for _, turn := range []string{"0", "45", "90", "135", "180", "225", "270", "315"} {
+			<path d="M0 -6C10 -13 10 -27 0 -32C-10 -27 -10 -13 0 -6Z" transform={ "rotate(" + turn + ")" }></path>
+		}
+		<circle r="5"></circle>
+	</svg>
 }
