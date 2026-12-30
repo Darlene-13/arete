@@ -763,7 +763,7 @@ func TaskList(d TaskPage) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "<div class=\"inline-form\"><label class=\"grow\"><span class=\"sr-only\">New task</span> <input class=\"input input-large\" name=\"title\" required maxlength=\"300\" placeholder=\"Call the bank tomorrow 10am #personal\" autocomplete=\"off\" aria-describedby=\"add-hint\"></label> <button class=\"btn\" type=\"submit\">Add</button></div><p class=\"meta\" id=\"add-hint\">Type the day, time, #category or “every Monday” at the end and it’s filled in. Add ! to star it.</p><details class=\"add-more\"><summary>Add a description or choose the details</summary><div class=\"stack\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "<div class=\"inline-form\"><label class=\"grow\"><span class=\"sr-only\">New task</span> <input class=\"input input-large\" name=\"title\" required maxlength=\"300\" placeholder=\"Call the bank tomorrow 10am #personal\" autocomplete=\"off\" aria-describedby=\"add-hint\"></label> <button class=\"btn\" type=\"submit\">Add</button></div><p class=\"meta\" id=\"add-hint\">Type the day, time, #category or “every Monday” at the end and it’s filled in. Add ! to star it.</p><details class=\"add-more\"><summary>Add details</summary><div class=\"stack\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

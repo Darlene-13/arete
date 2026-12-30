@@ -6,6 +6,8 @@
 @font-face { font-family: "Bodoni Moda"; src: url("/static/fonts/bodoni-moda-latin-standard-normal.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Bodoni Moda"; src: url("/static/fonts/bodoni-moda-latin-wght-italic.woff2") format("woff2"); font-weight: 400 900; font-style: italic; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("/static/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bai Jamjuree"; src: url("/static/fonts/bai-jamjuree-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bai Jamjuree"; src: url("/static/fonts/bai-jamjuree-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
 
 @theme {
   --color-espresso: #2b1d16;
@@ -65,7 +67,8 @@
   .wordmark { font-family: var(--font-display); font-size: 1.375rem; font-weight: 500; letter-spacing: .08em; color: var(--color-ivory); }
   .tagline { font-family: var(--font-display); font-style: italic; font-size: 1rem; }
   .spine .tagline { display: none; }
-  .menu summary { padding: .5rem .25rem; list-style: none; }
+  .menu summary { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1.2rem; list-style: none; border: 1px solid rgb(236 211 168 / .45); border-radius: 99px; font-weight: 500; }
+  .menu[open] summary { background: rgb(236 211 168 / .16); }
   .menu summary::-webkit-details-marker { display: none; }
   .spine .wordmark { grid-area: 1 / 1; align-self: start; }
   .menu[open] { grid-area: 1 / 1 / 2 / -1; }
@@ -244,7 +247,7 @@
 
   .stage { display: flex; flex-direction: column; min-width: 0; }
   .stage > .page { flex: 1; }
-  .ribbon { display: flex; align-items: center; min-width: 0; color: light-dark(#66503d, #cdb99e); }
+  .ribbon { display: flex; align-items: center; min-width: 0; font-family: "Bai Jamjuree", var(--font-sans); color: light-dark(#66503d, #cdb99e); }
   .ribbon-top { padding-top: 1rem; }
   .ribbon-bottom { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
   .ribbon-window { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 4rem calc(100% - 4rem), transparent); }
@@ -253,7 +256,7 @@
   .ribbon-window:hover .ribbon-track, .ribbons-still .ribbon-track { animation-play-state: paused; }
   .ribbon ul { display: flex; flex: none; }
   .ribbon li { display: flex; align-items: center; gap: .75rem; padding-right: 2.25rem; white-space: nowrap; }
-  .ribbon em { font-family: var(--font-display); font-variation-settings: "opsz" 11; font-size: 1.25rem; line-height: 2.25rem; color: light-dark(#7a4f28, #e5c592); }
+  .ribbon em { font-style: normal; font-weight: 600; font-size: 1.1875rem; line-height: 2.25rem; color: light-dark(#7a4f28, #e5c592); }
   .ribbon .blossom { width: 1.125rem; height: 1.125rem; margin-right: .75rem; }
   .ribbon-pause { flex: none; min-height: 2.25rem; padding: 0 1.25rem; font-size: .875rem; color: var(--color-muted); text-decoration: underline; text-decoration-color: var(--color-rule); text-underline-offset: .2em; }
   .stage:has(.editor) .ribbon { display: none; }
@@ -328,7 +331,14 @@
   .btn:hover { background: light-dark(#263020, #6b7a50); }
   .btn-quiet { border: 1px solid var(--color-line); color: var(--color-chocolate); padding: .5rem 1.2rem; min-height: 2.75rem; }
   .btn-quiet:hover { background: var(--color-soft); }
-  .btn-tiny { color: var(--color-muted); font-size: .875rem; padding: .25rem .5rem; min-height: 2rem; text-decoration: underline; text-decoration-color: var(--color-rule); text-underline-offset: .2em; }
+  .btn-tiny, .more summary { color: var(--color-chocolate); font-size: .875rem; padding: .125rem .75rem; min-height: 2rem; border: 1px solid var(--color-rule); }
+  :is(.btn-tiny, form) + :is(.btn-tiny, form):has(.btn-tiny), :is(.btn-tiny, form) + .btn-tiny { margin-left: .375rem; }
+  .add-more summary, .more summary { display: inline-flex; align-items: center; width: fit-content; border-radius: 99px; font-weight: 500; list-style: none; transition: background-color .15s; }
+  .add-more summary { gap: .5rem; min-height: 2.75rem; padding: .5rem 1.2rem .5rem 1rem; border: 1px solid var(--color-line); color: var(--color-chocolate); }
+  .add-more summary::before { content: "+"; width: .75rem; font-size: 1.25rem; line-height: 1; text-align: center; }
+  .add-more[open] > summary::before { content: "\2212"; }
+  .add-more[open] > summary, .more[open] > summary, .add-more summary:hover, .more summary:hover, .btn-tiny:hover { background: var(--color-soft); }
+  .add-more summary::-webkit-details-marker, .more summary::-webkit-details-marker { display: none; }
   .btn-tiny:hover { color: var(--color-ink); }
   .danger:hover { color: var(--color-brick); }
   .input { width: 100%; background: var(--color-paper); color: var(--color-ink); border: 1px solid var(--color-line); border-radius: .875rem; padding: .55rem 1rem; min-height: 2.75rem; font-size: 1rem; }
@@ -380,7 +390,6 @@
   .rows-large .row-title { font-family: var(--font-serif); font-size: 1.25rem; }
   .row-actions { display: flex; align-items: center; }
   .row > .row-actions:last-child, .row > form:last-child:not(:first-child) { margin-left: auto; }
-  .row .btn-tiny:last-child { padding-right: 0; }
   .check label { display: flex; gap: .75rem; align-items: flex-start; padding: .25rem 0; }
   .check input { width: 1.15rem; height: 1.15rem; margin-top: .2rem; flex: none; }
   .check label:has(:checked) span { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-bronze); }
@@ -454,7 +463,7 @@
   .dot { appearance: none; width: 1.5rem; height: 1.5rem; border: 1px solid var(--color-line); border-radius: 50%; display: block; margin: auto; cursor: pointer; }
   .dot:checked { background: var(--color-olive); border-color: var(--color-olive); }
   .dot:disabled { opacity: .5; cursor: default; }
-  .more summary { font-size: .875rem; color: var(--color-muted); }
+  .more-body > * { margin-left: 0 !important; }
   .more-body { text-align: left; min-width: 13rem; padding: .5rem 0; display: grid; gap: .25rem; }
 
   .stoic-today .h2 { margin: .375rem 0 .25rem; }
@@ -529,7 +538,6 @@
   .tab-count { font-size: .8125rem; color: var(--color-muted); }
   .task-add .inline-form { margin-bottom: .5rem; }
   .add-more { margin-top: .5rem; }
-  .add-more summary { width: fit-content; padding: .375rem 0; font-size: .9375rem; color: var(--color-bronze-ink); }
   .add-more .stack { padding: .75rem 0 .5rem; }
   .tick-line { display: flex; gap: .625rem; align-items: center; width: fit-content; min-height: 2.75rem; }
   .tick-line input { width: 1.15rem; height: 1.15rem; }
@@ -576,10 +584,11 @@
   .chips { display: flex; flex-wrap: wrap; gap: .375rem; margin: .625rem 0; }
   .record-form { max-width: 60rem; }
   .record-form .panel { margin-top: 0; }
-  .fold summary { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; min-height: 2rem; list-style: none; }
+  .fold summary { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; min-height: 2.75rem; list-style: none; }
+  .fold summary::after { content: "Open"; order: 3; margin-left: auto; min-width: 5rem; padding: .375rem 1.1rem; border: 1px solid var(--color-line); border-radius: 99px; font-weight: 500; text-align: center; color: var(--color-chocolate); transition: background-color .15s; }
+  .fold[open] > summary::after { content: "Close"; }
+  .fold summary:hover::after { background: var(--color-soft); }
   .fold summary::-webkit-details-marker { display: none; }
-  .fold summary .h3::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin: 0 .75rem .2rem .1rem; border: solid var(--color-bronze); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
-  .fold[open] summary .h3::before { transform: rotate(45deg); }
   .field-grid { display: grid; gap: 1.25rem; margin-top: 1rem; }
   @media (min-width: 44rem) { .field-grid { grid-template-columns: 1fr 1fr; } .field-wide { grid-column: 1 / -1; } }
   .field > legend, .field-name { font-weight: 500; font-size: .9375rem; margin-bottom: .3rem; }
