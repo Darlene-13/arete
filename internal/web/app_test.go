@@ -391,7 +391,7 @@ func TestUnreadableValuesWriteNothing(t *testing.T) {
 	}
 }
 
-func TestChronicle(t *testing.T) {
+func TestChroniclePages(t *testing.T) {
 	t.Parallel()
 	c := newClient(t)
 	_, page := c.post("/chronicle/events", url.Values{"title": {"Graduation"}, "day": {"2026-11-20"}, "from": {"14:30"}, "to": {"16:00"}}, 200)

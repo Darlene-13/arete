@@ -105,6 +105,8 @@ func (s *Service) Rate(ctx context.Context, u owner.User, day time.Time, scores 
 	})
 }
 
+const longestOvernight = 12 * time.Hour
+
 type EventInput struct {
 	ID       uuid.UUID
 	Title    string
@@ -114,7 +116,7 @@ type EventInput struct {
 	Version  int32
 }
 
-func (in *EventInput) prepare(loc *time.Location) (d entity.Draft, starts, ends *time.Time, err error) {
+func (in *EventInput) prepare() (d entity.Draft, starts, ends *time.Time, err error) {
 	in.Title = strings.TrimSpace(in.Title)
 	d = entity.Draft{ID: in.ID, Kind: entity.Event, Title: in.Title, Body: in.Details}
 	v := fault.Invalid{}
@@ -130,18 +132,23 @@ func (in *EventInput) prepare(loc *time.Location) (d entity.Draft, starts, ends 
 			return nil
 		}
 		y, m, day := in.Day.Date()
-		x := time.Date(y, m, day, t.Hour(), t.Minute(), 0, 0, loc)
+		x := time.Date(y, m, day, t.Hour(), t.Minute(), 0, 0, time.UTC)
 		return &x
 	}
 	starts, ends = at("from", in.From), at("to", in.To)
 	v.Add(ends != nil && starts == nil, "from", "Add a start time as well.")
+	if starts != nil && ends != nil && ends.Before(*starts) {
+		if next := ends.AddDate(0, 0, 1); next.Sub(*starts) <= longestOvernight {
+			ends = &next
+		}
+	}
 	v.Add(ends != nil && starts != nil && ends.Before(*starts), "to", "The end is before the start.")
 	return d, starts, ends, v.Err()
 }
 
 func (s *Service) CreateEvent(ctx context.Context, u owner.User, in EventInput) (uuid.UUID, error) {
 	in.ID = uuid.NewV7()
-	d, starts, ends, err := in.prepare(u.Loc)
+	d, starts, ends, err := in.prepare()
 	if err != nil {
 		return in.ID, err
 	}
@@ -154,7 +161,7 @@ func (s *Service) CreateEvent(ctx context.Context, u owner.User, in EventInput) 
 }
 
 func (s *Service) UpdateEvent(ctx context.Context, u owner.User, in EventInput) error {
-	d, starts, ends, err := in.prepare(u.Loc)
+	d, starts, ends, err := in.prepare()
 	if err != nil {
 		return err
 	}

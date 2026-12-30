@@ -101,10 +101,18 @@ func (a *App) trash(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
+	next := lists[e.Kind]
+	if e.Kind == entity.Event {
+		event, err := a.chronicle.Event(c.Request.Context(), user(c).ID, id)
+		if err != nil {
+			return err
+		}
+		next = dayPath(event.Day)
+	}
 	if err := a.entities.Trash(c.Request.Context(), user(c).ID, id); err != nil {
 		return err
 	}
-	return a.goTo(c, lists[e.Kind], "Moved to the trash. You can restore it from there.")
+	return a.goTo(c, next, "Moved to the trash. You can restore it from there.")
 }
 
 func (a *App) restore(c *gin.Context) error {

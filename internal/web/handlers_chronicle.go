@@ -17,7 +17,7 @@ func (a *App) chronicleMonth(c *gin.Context) error {
 	ctx, u := c.Request.Context(), user(c)
 	d := views.MonthData{Today: u.Today(), Events: map[time.Time][]db.ListEventsRow{}}
 	d.Month = civil.MonthStart(d.Today)
-	if m, err := time.Parse("2006-01", c.Query("month")); err == nil {
+	if m, err := time.Parse("2006-01", c.Query("month")); err == nil && m.Year() >= 1000 {
 		d.Month = m
 	}
 	weeks := chronicle.Weeks(d.Month)
@@ -41,12 +41,18 @@ func (a *App) chronicleYear(c *gin.Context) error {
 	if err != nil || year < 1000 || year > 9998 {
 		return fault.NotFound
 	}
+	source := c.Query("source")
+	if source != "" && !views.KnownSource(source) {
+		return fault.NotFound
+	}
 	activity, err := a.chronicle.Activity(c.Request.Context(), user(c).ID, civil.Date(year, 1, 1), civil.Date(year+1, 1, 1))
 	if err != nil {
 		return err
 	}
-	return a.show(c, strconv.Itoa(year), "chronicle", views.ChronicleYear(views.YearData{Year: year, Today: user(c).Today(), Source: c.Query("source"), Activity: activity}))
+	return a.show(c, strconv.Itoa(year), "chronicle", views.ChronicleYear(views.YearData{Year: year, Today: user(c).Today(), Source: source, Activity: activity}))
 }
+
+func dayPath(d time.Time) string { return "/chronicle/day/" + d.Format(civil.Layout) }
 
 func dayParam(c *gin.Context) (time.Time, error) {
 	d, err := civil.Parse(c.Param("day"))
@@ -86,7 +92,7 @@ func (a *App) chronicleRate(c *gin.Context) error {
 	if err := a.chronicle.Rate(c.Request.Context(), user(c), day, scores); err != nil {
 		return err
 	}
-	return a.goTo(c, "/chronicle/day/"+day.Format(civil.Layout), "Ratings saved.")
+	return a.goTo(c, dayPath(day), "Ratings saved.")
 }
 
 func (a *App) eventNew(c *gin.Context) error {
@@ -94,7 +100,7 @@ func (a *App) eventNew(c *gin.Context) error {
 	if d, err := civil.Parse(c.Query("day")); err == nil {
 		in.Day = d
 	}
-	return a.show(c, "New event", "chronicle", views.EventEditor(views.EventForm{Action: "/chronicle/events", Cancel: "/chronicle", In: in}))
+	return a.show(c, "New event", "chronicle", views.EventEditor(views.EventForm{Action: "/chronicle/events", Cancel: dayPath(in.Day), In: in}))
 }
 
 func (a *App) saveEvent(c *gin.Context, f *form, in chronicle.EventInput, action string, save func() error) error {
@@ -106,12 +112,20 @@ func (a *App) saveEvent(c *gin.Context, f *form, in chronicle.EventInput, action
 		if in.Day.IsZero() {
 			in.Day = user(c).Today()
 		}
-		return a.showStatus(c, status, "Event", "chronicle", views.EventEditor(views.EventForm{Action: action, Cancel: "/chronicle", In: in, Errors: invalid, Alert: alert}))
+		view := views.EventForm{Action: action, Cancel: dayPath(in.Day), In: in, Errors: invalid, Alert: alert}
+		if in.Version > 0 {
+			linked, err := a.entities.Linked(c.Request.Context(), user(c).ID, in.ID)
+			if err != nil {
+				return err
+			}
+			view.Linked = linked
+		}
+		return a.showStatus(c, status, "Event", "chronicle", views.EventEditor(view))
 	}
 	if err != nil {
 		return err
 	}
-	return a.goTo(c, "/chronicle/day/"+in.Day.Format(civil.Layout), "Event saved.")
+	return a.goTo(c, dayPath(in.Day), "Event saved.")
 }
 
 func eventInput(f *form) chronicle.EventInput {
@@ -143,13 +157,13 @@ func (a *App) eventEdit(c *gin.Context) error {
 	}
 	in := chronicle.EventInput{ID: id, Title: e.Title, Day: e.Day, Details: e.Details, Version: e.Version}
 	if e.StartsAt != nil {
-		in.From = e.StartsAt.In(u.Loc).Format("15:04")
+		in.From = e.StartsAt.Format("15:04")
 	}
 	if e.EndsAt != nil {
-		in.To = e.EndsAt.In(u.Loc).Format("15:04")
+		in.To = e.EndsAt.Format("15:04")
 	}
 	return a.show(c, e.Title, "chronicle", views.EventEditor(views.EventForm{Action: "/chronicle/events/" + id.String(),
-		Cancel: "/chronicle/day/" + e.Day.Format(civil.Layout), In: in, Linked: linked}))
+		Cancel: dayPath(e.Day), In: in, Linked: linked}))
 }
 
 func (a *App) eventUpdate(c *gin.Context) error {

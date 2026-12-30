@@ -57,9 +57,9 @@ type Event struct {
 	ID       uuid.UUID
 	Kind     string
 	Day      time.Time
+	Details  string
 	StartsAt *time.Time
 	EndsAt   *time.Time
-	Details  string
 }
 
 type Goal struct {

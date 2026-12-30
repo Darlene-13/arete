@@ -112,7 +112,7 @@ templ Home(d HomeData) {
 					for _, e := range d.Events {
 						<li class="row">
 							<a href={ templ.SafeURL("/chronicle/events/" + e.ID.String()) }>{ e.Title }</a>
-							<span class="meta">{ capitalised(relDay(e.Day, d.Today)) } { clock(e.StartsAt, d.Page.User) }</span>
+							<span class="meta">{ capitalised(relDay(e.Day, d.Today)) } { eventClock(e.StartsAt) }</span>
 						</li>
 					}
 					for _, x := range d.Deadlines {

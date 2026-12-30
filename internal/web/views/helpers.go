@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,7 +19,6 @@ import (
 	"github.com/Darlene-13/arete/internal/civil"
 	"github.com/Darlene-13/arete/internal/database/db"
 	"github.com/Darlene-13/arete/internal/entity"
-	"github.com/Darlene-13/arete/internal/fault"
 	"github.com/Darlene-13/arete/internal/learning"
 	"github.com/Darlene-13/arete/internal/markdown"
 	"github.com/Darlene-13/arete/internal/owner"
@@ -101,6 +101,27 @@ func clock(t *time.Time, u owner.User) string {
 		return ""
 	}
 	return t.In(u.Loc).Format("15:04")
+}
+
+func eventClock(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.Format("15:04")
+}
+
+func eventEnd(day, end time.Time) string {
+	if end.Format(civil.Layout) != iso(day) {
+		return end.Format("15:04") + " the next day"
+	}
+	return end.Format("15:04")
+}
+
+func eventDefault(month, today time.Time) time.Time {
+	if month.Year() == today.Year() && month.Month() == today.Month() {
+		return today
+	}
+	return month
 }
 
 func relDay(d, today time.Time) string {
@@ -201,10 +222,6 @@ func percent(page int32, pages *int32) int {
 	return min(100, int(page)*100/int(*pages))
 }
 
-func joinTags(tags []string) string { return strings.Join(tags, ", ") }
-
-func fieldErr(e fault.Invalid, name string) string { return e[name] }
-
 func levelName(n int) string { return learning.Levels[n] }
 
 func intensity(n int64) string {
@@ -225,6 +242,8 @@ var sources = []string{"journal", "task", "habit", "reading", "study", "event"}
 
 var sourceNames = map[string][2]string{"journal": {"journal entry", "journal entries"}, "task": {"task done", "tasks done"}, "habit": {"habit kept", "habits kept"},
 	"reading": {"reading session", "reading sessions"}, "study": {"study session", "study sessions"}, "event": {"event", "events"}}
+
+func KnownSource(s string) bool { return slices.Contains(sources, s) }
 
 func activityText(a chronicle.Activity) string {
 	var parts []string

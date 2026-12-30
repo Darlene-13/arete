@@ -20,7 +20,7 @@ templ ChronicleMonth(d MonthData) {
 		<a class="btn-quiet" href={ templ.SafeURL("/chronicle?month=" + d.Month.AddDate(0, -1, 0).Format("2006-01")) }>{ d.Month.AddDate(0, -1, 0).Format("January") }</a>
 		<a class="btn-quiet" href={ templ.SafeURL("/chronicle?month=" + d.Month.AddDate(0, 1, 0).Format("2006-01")) }>{ d.Month.AddDate(0, 1, 0).Format("January") }</a>
 		<a class="btn-quiet" href={ templ.SafeURL("/chronicle/year/" + yearOf(d.Month)) }>All of { yearOf(d.Month) }</a>
-		<a class="btn" href="/chronicle/events/new">Add event</a>
+		<a class="btn" href={ templ.SafeURL("/chronicle/events/new?day=" + iso(eventDefault(d.Month, d.Today))) }>Add event</a>
 	}
 	<table class="calendar">
 		<thead>
@@ -136,6 +136,7 @@ templ ChronicleDay(u owner.User, day, today time.Time, d chronicle.Day) {
 	@heading(longDay(day), "") {
 		<a class="btn-quiet" href={ templ.SafeURL(dayHref(day.AddDate(0, 0, -1))) }>Day before</a>
 		<a class="btn-quiet" href={ templ.SafeURL(dayHref(day.AddDate(0, 0, 1))) }>Day after</a>
+		<a class="btn-quiet" href={ templ.SafeURL("/chronicle?month=" + day.Format("2006-01")) }>{ day.Format("January") }</a>
 		<a class="btn-quiet" href={ templ.SafeURL("/chronicle/events/new?day=" + iso(day)) }>Add event</a>
 		<a class="btn" href={ templ.SafeURL("/journal/new?type=daily&day=" + iso(day)) }>Write about this day</a>
 	}
@@ -153,9 +154,9 @@ templ ChronicleDay(u owner.User, day, today time.Time, d chronicle.Day) {
 							if e.StartsAt == nil {
 								All day
 							} else {
-								{ clock(e.StartsAt, u) }
+								{ eventClock(e.StartsAt) }
 								if e.EndsAt != nil {
-									to { clock(e.EndsAt, u) }
+									to { eventEnd(e.Day, *e.EndsAt) }
 								}
 							}
 						</span>
