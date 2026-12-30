@@ -1,0 +1,277 @@
+package views
+
+import (
+	"time"
+
+	"github.com/Darlene-13/arete/internal/auth"
+	"github.com/Darlene-13/arete/internal/chronicle"
+	"github.com/Darlene-13/arete/internal/database/db"
+	"github.com/Darlene-13/arete/internal/fault"
+)
+
+type MonthData struct {
+	Month, Today time.Time
+	Activity     map[time.Time]chronicle.Activity
+	Events       map[time.Time][]db.ListEventsRow
+}
+
+templ ChronicleMonth(d MonthData) {
+	@heading(d.Month.Format("January 2006"), "") {
+		<a class="btn-quiet" href={ templ.SafeURL("/chronicle?month=" + d.Month.AddDate(0, -1, 0).Format("2006-01")) }>{ d.Month.AddDate(0, -1, 0).Format("January") }</a>
+		<a class="btn-quiet" href={ templ.SafeURL("/chronicle?month=" + d.Month.AddDate(0, 1, 0).Format("2006-01")) }>{ d.Month.AddDate(0, 1, 0).Format("January") }</a>
+		<a class="btn-quiet" href={ templ.SafeURL("/chronicle/year/" + yearOf(d.Month)) }>All of { yearOf(d.Month) }</a>
+		<a class="btn" href="/chronicle/events/new">Add event</a>
+	}
+	<table class="calendar">
+		<thead>
+			<tr>
+				for _, n := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
+					<th scope="col">{ n }</th>
+				}
+			</tr>
+		</thead>
+		<tbody>
+			for _, week := range chronicle.Weeks(d.Month) {
+				<tr>
+					for _, day := range week {
+						<td class={ templ.KV("outside", day.Month() != d.Month.Month()), templ.KV("today", day.Equal(d.Today)) }>
+							<a class="calendar-day" href={ templ.SafeURL(dayHref(day)) }>
+								<span class="calendar-number">{ day.Format("2") }<span class="sr-only">{ day.Format(" January") }</span></span>
+								for _, e := range d.Events[day] {
+									<span class="calendar-event">{ e.Title }</span>
+								}
+								if a := d.Activity[day]; a.Total > 0 {
+									<span class={ "calendar-mark heat-" + intensity(a.Total) }><span class="sr-only">{ activityText(a) }</span></span>
+								}
+							</a>
+						</td>
+					}
+				</tr>
+			}
+		</tbody>
+	</table>
+	@heatKey()
+}
+
+templ heatKey() {
+	<p class="heat-key meta">
+		<span>Less recorded</span>
+		for _, n := range []string{"0", "1", "2", "3", "4"} {
+			<span class={ "heat-swatch heat-" + n }></span>
+		}
+		<span>More</span>
+	</p>
+}
+
+type YearData struct {
+	Year     int
+	Today    time.Time
+	Source   string
+	Activity map[time.Time]chronicle.Activity
+}
+
+func (d YearData) count(day time.Time) int64 {
+	if d.Source == "" {
+		return d.Activity[day].Total
+	}
+	return d.Activity[day].Sources[d.Source]
+}
+
+func (d YearData) total(source string) int64 {
+	var n int64
+	for _, a := range d.Activity {
+		n += a.Sources[source]
+	}
+	return n
+}
+
+templ ChronicleYear(d YearData) {
+	@heading(num(d.Year), "") {
+		<a class="btn-quiet" href={ templ.SafeURL("/chronicle/year/" + num(d.Year-1)) }>{ num(d.Year - 1) }</a>
+		<a class="btn-quiet" href={ templ.SafeURL("/chronicle/year/" + num(d.Year+1)) }>{ num(d.Year + 1) }</a>
+		<a class="btn-quiet" href="/chronicle">This month</a>
+	}
+	<nav class="tabs" aria-label="Show">
+		<a
+			href={ templ.SafeURL("/chronicle/year/" + num(d.Year)) }
+			if d.Source == "" {
+				aria-current="page"
+			}
+		>Everything</a>
+		for _, s := range sources {
+			<a
+				href={ templ.SafeURL("/chronicle/year/" + num(d.Year) + "?source=" + s) }
+				if d.Source == s {
+					aria-current="page"
+				}
+			>{ sourceLabel(s) } <span class="meta">{ num(int(d.total(s))) }</span></a>
+		}
+	</nav>
+	<div class="year-grid">
+		for _, m := range months(d.Year) {
+			<section class="mini">
+				<h2 class="h3"><a href={ templ.SafeURL("/chronicle?month=" + m.Format("2006-01")) }>{ m.Format("January") }</a></h2>
+				<div class="mini-days">
+					for _, week := range chronicle.Weeks(m) {
+						for _, day := range week {
+							if day.Month() != m.Month() {
+								<span></span>
+							} else {
+								<a class={ "heat-" + intensity(d.count(day)), templ.KV("is-today", day.Equal(d.Today)) } href={ templ.SafeURL(dayHref(day)) } title={ dayTitle(day, d.count(day)) }><span class="sr-only">{ dayTitle(day, d.count(day)) }</span></a>
+							}
+						}
+					}
+				</div>
+			</section>
+		}
+	</div>
+	@heatKey()
+}
+
+func dayTitle(day time.Time, n int64) string {
+	return day.Format("2 January") + ": " + plural(n, "record", "records")
+}
+
+templ ChronicleDay(u auth.User, day, today time.Time, d chronicle.Day) {
+	@heading(longDay(day), "") {
+		<a class="btn-quiet" href={ templ.SafeURL(dayHref(day.AddDate(0, 0, -1))) }>Day before</a>
+		<a class="btn-quiet" href={ templ.SafeURL(dayHref(day.AddDate(0, 0, 1))) }>Day after</a>
+		<a class="btn-quiet" href={ templ.SafeURL("/chronicle/events/new?day=" + iso(day)) }>Add event</a>
+		<a class="btn" href={ templ.SafeURL("/journal/new?type=daily&day=" + iso(day)) }>Write about this day</a>
+	}
+	if d.Empty() {
+		<p class="empty">Nothing is recorded for this day.</p>
+	}
+	if len(d.Events) > 0 {
+		<section class="panel">
+			<h2 class="h3">Events</h2>
+			<ul class="rows">
+				for _, e := range d.Events {
+					<li class="row">
+						<a href={ templ.SafeURL("/chronicle/events/" + e.ID.String()) }>{ e.Title }</a>
+						<span class="meta">
+							if e.StartsAt == nil {
+								All day
+							} else {
+								{ clock(e.StartsAt, u) }
+								if e.EndsAt != nil {
+									to { clock(e.EndsAt, u) }
+								}
+							}
+						</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+	if len(d.Journal) > 0 {
+		<section class="panel">
+			<h2 class="h3">Journal</h2>
+			<div class="entries">
+				for _, e := range d.Journal {
+					@journalCard(e)
+				}
+			</div>
+		</section>
+	}
+	if len(d.Tasks)+len(d.Habits) > 0 {
+		<section class="panel">
+			<h2 class="h3">Done</h2>
+			<ul class="rows">
+				for _, t := range d.Tasks {
+					<li class="row"><span>{ t.Title }</span><span class="meta">Task finished { clock(t.CompletedAt, u) }</span></li>
+				}
+				for _, h := range d.Habits {
+					<li class="row"><span>{ h.Name }</span><span class="meta">Habit</span></li>
+				}
+			</ul>
+		</section>
+	}
+	if len(d.Reading)+len(d.Study) > 0 {
+		<section class="panel">
+			<h2 class="h3">Reading and study</h2>
+			<ul class="rows">
+				for _, r := range d.Reading {
+					<li class="row">
+						<a href={ templ.SafeURL("/library/" + r.BookID.String()) }>{ r.Title }</a>
+						<span class="meta">{ sessionText(r.EndPage, r.Minutes) }</span>
+					</li>
+				}
+				for _, s := range d.Study {
+					<li class="row">
+						<a href={ templ.SafeURL("/topics/" + s.TopicID.String()) }>{ s.Title }</a>
+						<span class="meta">{ label(s.Activity) }, { duration(int64(s.Minutes)) }</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+	if !day.After(today) {
+		<section class="panel" id="ratings">
+			<h2 class="h3">How was it?</h2>
+			<p class="meta">Entirely optional. Leave anything blank; a hard day isn’t a failed one.</p>
+			<form method="post" action={ templ.SafeURL(dayHref(day) + "/ratings") } class="ratings">
+				for _, dim := range chronicle.Dimensions {
+					<fieldset>
+						<legend>{ label(dim) }</legend>
+						<div class="scale">
+							<label><input type="radio" name={ dim } value="0" checked?={ d.Ratings[dim] == 0 }/><span>None</span></label>
+							for n := range 5 {
+								<label><input type="radio" name={ dim } value={ num(n + 1) } checked?={ int(d.Ratings[dim]) == n+1 }/><span>{ num(n + 1) }</span></label>
+							}
+						</div>
+					</fieldset>
+				}
+				<button class="btn-quiet" type="submit">Save ratings</button>
+			</form>
+		</section>
+	}
+}
+
+func sessionText(page, minutes *int32) string {
+	switch {
+	case page != nil && minutes != nil:
+		return "To page " + deref(page) + ", " + duration(int64(*minutes))
+	case page != nil:
+		return "To page " + deref(page)
+	case minutes != nil:
+		return duration(int64(*minutes))
+	}
+	return ""
+}
+
+type EventForm struct {
+	Action, Cancel, Alert string
+	In                    chronicle.EventInput
+	Errors                fault.Invalid
+	Linked                []db.ListLinkedRow
+}
+
+templ EventEditor(f EventForm) {
+	<form class="stack narrow" method="post" action={ templ.SafeURL(f.Action) }>
+		if f.In.Version == 0 {
+			<h1 class="h1">New event</h1>
+		} else {
+			<h1 class="h1">Event</h1>
+		}
+		@formAlert(f.Alert)
+		<input type="hidden" name="version" value={ num(int(f.In.Version)) }/>
+		@input(field{Name: "title", Label: "What", Value: f.In.Title, Required: true}, f.Errors)
+		<div class="triple">
+			@input(field{Name: "day", Label: "Date", Type: "date", Value: iso(f.In.Day), Required: true}, f.Errors)
+			@input(field{Name: "from", Label: "From", Type: "time", Value: f.In.From, Hint: "Empty for all day."}, f.Errors)
+			@input(field{Name: "to", Label: "To", Type: "time", Value: f.In.To}, f.Errors)
+		</div>
+		@textarea("details", "Details", f.In.Details, 5, "", f.Errors)
+		<div class="actions">
+			<button class="btn" type="submit">Save event</button>
+			<a class="btn-quiet" href={ templ.SafeURL(f.Cancel) }>Cancel</a>
+		</div>
+	</form>
+	if f.In.Version > 0 {
+		<div class="mt-6">
+			@trashButton(f.In.ID, "event")
+		</div>
+		@Connections(f.In.ID, f.Linked)
+	}
+}
