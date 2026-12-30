@@ -1,0 +1,255 @@
+package views
+
+import (
+	"time"
+
+	"github.com/Darlene-13/arete/internal/database/db"
+	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/learning"
+)
+
+templ PathList(paths []db.ListPathsRow) {
+	@heading("Learning Lab", "") {
+		<a class="btn" href="/learning/new">New path</a>
+	}
+	if len(paths) == 0 {
+		<div class="blank">
+			<p class="blank-line">Choose something to understand properly.</p>
+			<p>A path is a subject such as Database Internals or Go. Break it into topics, log study sessions, and record how far your understanding really goes.</p>
+		</div>
+	}
+	<ul class="rows rows-large">
+		for _, p := range paths {
+			<li class="row">
+				<a class="row-title" href={ templ.SafeURL("/learning/" + p.ID.String()) }>{ p.Title }</a>
+				<span class="meta">
+					<span>{ label(p.Status) }</span>
+					<span>{ plural(p.Topics, "topic", "topics") }</span>
+					<span>{ duration(p.Minutes) } studied</span>
+				</span>
+			</li>
+		}
+	</ul>
+}
+
+type PathForm struct {
+	Action, Cancel, Tags, Alert string
+	In                          learning.PathInput
+	Errors                      fault.Invalid
+}
+
+templ PathEditor(f PathForm) {
+	<form class="stack narrow" method="post" action={ templ.SafeURL(f.Action) }>
+		if f.In.Version == 0 {
+			<h1 class="h1">New learning path</h1>
+		} else {
+			<h1 class="h1">Edit learning path</h1>
+		}
+		@formAlert(f.Alert)
+		<input type="hidden" name="version" value={ num(int(f.In.Version)) }/>
+		@input(field{Name: "title", Label: "Subject", Value: f.In.Title, Required: true}, f.Errors)
+		@textarea("objectives", "What you want to be able to do", f.In.Objectives, 6, "Markdown works here.", f.Errors)
+		<div class="pair">
+			if f.In.Version > 0 {
+				@choose("status", "Status", f.In.Status, learning.Statuses)
+			}
+			@input(field{Name: "tags", Label: "Tags", Value: f.Tags, Hint: "Separate with commas.", Autocomplete: "off"}, f.Errors)
+		</div>
+		<div class="actions">
+			<button class="btn" type="submit">Save path</button>
+			<a class="btn-quiet" href={ templ.SafeURL(f.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}
+
+type PathReadData struct {
+	Path      db.GetPathRow
+	Today     time.Time
+	Tags      []string
+	Topics    []db.ListTopicsRow
+	Resources []db.LearningResource
+	Linked    []db.ListLinkedRow
+}
+
+templ levelMeter(level int) {
+	<span class="level" role="img" aria-label={ "Level " + num(level) + " of 5: " + levelName(level) }>
+		for n := range 5 {
+			<span class={ templ.KV("on", n < level) }></span>
+		}
+	</span>
+}
+
+templ PathRead(d PathReadData) {
+	<header class="reading-head">
+		<p class="meta">{ label(d.Path.Status) }</p>
+		<h1 class="h1">{ d.Path.Title }</h1>
+		@tagLine(d.Tags)
+		if d.Path.Objectives != "" {
+			<div class="prose">
+				@md(d.Path.Objectives)
+			</div>
+		}
+		<div class="actions">
+			<a class="btn-quiet" href={ templ.SafeURL("/learning/" + d.Path.ID.String() + "/edit") }>Edit path</a>
+			@trashButton(d.Path.ID, "path")
+		</div>
+	</header>
+	<section class="panel" aria-labelledby="topics-title">
+		<h2 class="h2" id="topics-title">Topics</h2>
+		if len(d.Topics) == 0 {
+			<p class="empty">Add the first thing to learn.</p>
+		}
+		<ul class="rows rows-large">
+			for _, t := range d.Topics {
+				<li class="row">
+					<a class="row-title" href={ templ.SafeURL("/topics/" + t.ID.String()) }>{ t.Title }</a>
+					<span class="meta">
+						@levelMeter(int(t.Level))
+						<span>{ levelName(int(t.Level)) }</span>
+						if t.Minutes > 0 {
+							<span>{ duration(t.Minutes) }</span>
+						}
+						if t.NextReview != nil {
+							<span>Review { relDay(*t.NextReview, d.Today) }</span>
+						}
+					</span>
+				</li>
+			}
+		</ul>
+		<form class="inline-form" method="post" action={ templ.SafeURL("/learning/" + d.Path.ID.String() + "/topics") }>
+			<label class="grow"><span class="sr-only">New topic</span><input class="input" name="title" required maxlength="300" placeholder="New topic" autocomplete="off"/></label>
+			<button class="btn" type="submit">Add topic</button>
+		</form>
+	</section>
+	<section class="panel" aria-labelledby="resources-title">
+		<h2 class="h3" id="resources-title">Resources</h2>
+		<ul class="rows">
+			for _, r := range d.Resources {
+				<li class="row task">
+					<form class="check" method="post" action={ templ.SafeURL("/resources/" + r.ID.String() + "/toggle") } hx-post={ "/resources/" + r.ID.String() + "/toggle" } hx-trigger="change" hx-swap="none">
+						<label>
+							<input type="checkbox" checked?={ r.DoneAt != nil }/>
+							<span>{ r.Title }</span>
+						</label>
+						<noscript><button class="btn-tiny" type="submit">Change</button></noscript>
+					</form>
+					<span class="meta">
+						if r.Url != nil {
+							<a href={ templ.URL(*r.Url) } target="_blank" rel="noopener noreferrer">Open link</a>
+						}
+					</span>
+					@removeButton("/resources/"+r.ID.String()+"/delete", r.Title)
+				</li>
+			}
+		</ul>
+		<form class="inline-form" method="post" action={ templ.SafeURL("/learning/" + d.Path.ID.String() + "/resources") }>
+			<label class="grow"><span class="sr-only">Resource</span><input class="input" name="title" required maxlength="300" placeholder="Course, paper, chapter" autocomplete="off"/></label>
+			<label class="grow"><span class="sr-only">Link</span><input class="input" type="url" name="url" placeholder="https://"/></label>
+			<button class="btn-quiet" type="submit">Add</button>
+		</form>
+	</section>
+	@Connections(d.Path.ID, d.Linked)
+}
+
+type TopicData struct {
+	Topic    db.GetTopicRow
+	Today    time.Time
+	Levels   []db.TopicLevel
+	Sessions []db.StudySession
+	Notes    []db.ListNotesLinkedToRow
+	Linked   []db.ListLinkedRow
+}
+
+templ TopicRead(d TopicData) {
+	<header class="reading-head">
+		<p class="meta"><a href={ templ.SafeURL("/learning/" + d.Topic.PathID.String()) }>{ d.Topic.PathTitle }</a></p>
+		<h1 class="h1">{ d.Topic.Title }</h1>
+		<p class="level-line">
+			@levelMeter(int(d.Topic.Level))
+			<span>{ levelName(int(d.Topic.Level)) }</span>
+		</p>
+	</header>
+	<div class="halves">
+		<section class="panel" aria-labelledby="level-title">
+			<h2 class="h3" id="level-title">How well do you understand it?</h2>
+			<form class="stack-tight" method="post" action={ templ.SafeURL("/topics/" + d.Topic.ID.String() + "/levels") }>
+				<fieldset class="levels">
+					<legend class="sr-only">Level</legend>
+					for i, name := range learning.Levels {
+						if i > 0 {
+							<label><input type="radio" name="level" value={ num(i) } checked?={ i == min(int(d.Topic.Level)+1, 5) }/><span>{ name }</span></label>
+						}
+					}
+				</fieldset>
+				<p class="meta">Watching or reading never raises a level by itself. From “Explain it clearly” upwards, point to what shows it.</p>
+				@textarea("evidence", "Evidence", "", 3, "", nil)
+				<div class="pair">
+					@input(field{Name: "link", Label: "Link", Type: "url", Placeholder: "https://"}, nil)
+					@input(field{Name: "day", Label: "Date", Type: "date", Value: iso(d.Today), Max: iso(d.Today), Required: true}, nil)
+				</div>
+				<button class="btn" type="submit">Record level</button>
+			</form>
+			<ul class="rows">
+				for _, l := range d.Levels {
+					<li class="row row-tall">
+						<span>{ levelName(int(l.Level)) }</span>
+						<span class="meta">{ shortDay(l.ReachedDay) }</span>
+						if l.Evidence != nil {
+							<p>{ *l.Evidence }</p>
+						}
+						if l.EvidenceUrl != nil {
+							<a class="meta" href={ templ.URL(*l.EvidenceUrl) } target="_blank" rel="noopener noreferrer">{ *l.EvidenceUrl }</a>
+						}
+						@removeButton("/topic-levels/"+l.ID.String()+"/delete", "this record")
+					</li>
+				}
+			</ul>
+		</section>
+		<section class="panel" aria-labelledby="study-title">
+			<h2 class="h3" id="study-title">Study sessions</h2>
+			<form class="stack-tight" method="post" action={ templ.SafeURL("/topics/" + d.Topic.ID.String() + "/sessions") }>
+				<div class="triple">
+					@input(field{Name: "day", Label: "Date", Type: "date", Value: iso(d.Today), Max: iso(d.Today), Required: true}, nil)
+					@input(field{Name: "minutes", Label: "Minutes", Type: "number", Min: "1", Max: "1440", Required: true}, nil)
+					@choose("activity", "What you did", "read", learning.Activities)
+				</div>
+				@textarea("notes", "Notes", "", 2, "", nil)
+				<button class="btn-quiet" type="submit">Log session</button>
+			</form>
+			<ul class="rows">
+				for _, s := range d.Sessions {
+					<li class="row row-tall">
+						<a href={ templ.SafeURL(dayHref(s.Day)) }>{ shortDay(s.Day) }</a>
+						<span class="meta">{ label(s.Activity) }, { duration(int64(s.Minutes)) }</span>
+						if s.Notes != "" {
+							<p>{ s.Notes }</p>
+						}
+						@removeButton("/study-sessions/"+s.ID.String()+"/delete", "this session")
+					</li>
+				}
+			</ul>
+			<h2 class="h3 mt-10">Next review</h2>
+			<form class="inline-form" method="post" action={ templ.SafeURL("/topics/" + d.Topic.ID.String() + "/review") }>
+				<label class="grow"><span class="sr-only">Review date</span><input class="input" type="date" name="day" value={ isoPtr(d.Topic.NextReview) }/></label>
+				<button class="btn-quiet" type="submit">Set date</button>
+			</form>
+		</section>
+	</div>
+	<section class="panel" aria-labelledby="topic-notes-title">
+		<h2 class="h3" id="topic-notes-title">Notes</h2>
+		@noteCards(d.Notes)
+		<p class="actions"><a class="btn-quiet" href={ templ.SafeURL("/thinking/new?type=observation&about=" + d.Topic.ID.String()) }>Add note</a></p>
+	</section>
+	@Connections(d.Topic.ID, d.Linked)
+	<section class="panel">
+		<h2 class="h3">Change this topic</h2>
+		<form class="inline-form" method="post" action={ templ.SafeURL("/topics/" + d.Topic.ID.String()) }>
+			<input type="hidden" name="version" value={ num(int(d.Topic.Version)) }/>
+			<label class="grow"><span class="sr-only">Topic name</span><input class="input" name="title" value={ d.Topic.Title } required maxlength="300"/></label>
+			<button class="btn-quiet" type="submit">Rename</button>
+		</form>
+		<div class="mt-4">
+			@trashButton(d.Topic.ID, "topic")
+		</div>
+	</section>
+}
