@@ -45,7 +45,7 @@ type Page struct {
 type navItem struct{ Key, Href, Label string }
 
 var mainNav = []navItem{
-	{"home", "/", "Command Centre"},
+	{"home", "/command-centre", "Command Centre"},
 	{"journal", "/journal", "Journal"},
 	{"chronicle", "/chronicle", "Chronicle"},
 	{"goals", "/goals", "Goals"},

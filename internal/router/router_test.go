@@ -149,15 +149,24 @@ func find(t *testing.T, body, pattern string) string {
 func TestOpensStraightToHome(t *testing.T) {
 	t.Parallel()
 	c := start(t)
-	has(t, c.get("/", 200), `href="/settings"`, "setting your name and timezone")
+	has(t, c.get("/command-centre", 200), `href="/settings"`, "setting your name and timezone")
 	has(t, c.get("/settings", 200), "data-detect-zone")
 	for _, gone := range []string{"/login", "/setup"} {
 		c.get(gone, 404)
 	}
 	c.post("/settings/profile", url.Values{"name": {"Ada"}, "timezone": {"Africa/Nairobi"}, "day_starts_at": {"0"}}, 200)
-	home := c.get("/", 200)
+	home := c.get("/command-centre", 200)
 	has(t, home, ", Ada")
 	hasNot(t, home, "setting your name and timezone")
+}
+
+func TestLandingLeadsToTheCommandCentre(t *testing.T) {
+	t.Parallel()
+	c := newClient(t)
+	page := c.get("/", 200)
+	has(t, page, `href="/command-centre"`, "ring-now")
+	hasNot(t, page, "ring-lived")
+	has(t, c.get("/command-centre", 200), `aria-current="page"`)
 }
 
 func TestRequestsFromOtherSitesAreRefused(t *testing.T) {
@@ -264,7 +273,7 @@ func TestGoalsTasksAndHabits(t *testing.T) {
 	id := strings.TrimPrefix(goal, "/goals/")
 	c.post(goal+"/milestones", url.Values{"title": {"Write a B-tree"}, "due": {"2027-02-01"}}, 200)
 	c.post("/tasks", url.Values{"title": {"Read chapter one"}, "goal_id": {id}, "today": {"1"}}, 200)
-	home := c.get("/", 200)
+	home := c.get("/command-centre", 200)
 	has(t, home, "Read chapter one", "0 of 1 milestone")
 	task := find(t, home, `action="/tasks/([0-9a-f-]+)/done"`)
 	if res, _ := c.do("POST", "/tasks/"+task+"/done", url.Values{"done": {"1"}}, map[string]string{"HX-Request": "true"}); res.StatusCode != http.StatusNoContent {
@@ -279,14 +288,14 @@ func TestGoalsTasksAndHabits(t *testing.T) {
 	c.post("/habits/"+habit+"/mark", url.Values{"day": {today}, "done": {"1"}}, 200)
 	day := c.get("/chronicle/day/"+today, 200)
 	has(t, day, "Read chapter one", "Walk outside")
-	has(t, c.get("/", 200), "1 of 1 milestone", "recorded something on 1 day this year")
+	has(t, c.get("/command-centre", 200), "1 of 1 milestone", "recorded something on 1 day this year")
 
 	_, page = c.post(goal, url.Values{"version": {"1"}, "title": {""}, "status": {"active"}, "description": {"kept text"}}, http.StatusUnprocessableEntity)
 	has(t, page, "Give this a title.", "kept text")
 	_, page = c.post(goal, url.Values{"version": {"0"}, "title": {"Changed"}, "status": {"active"}}, http.StatusConflict)
 	has(t, page, "changed elsewhere", `name="version" value="1"`)
 	c.post(goal, url.Values{"version": {"1"}, "title": {"Understand databases"}, "status": {"achieved"}}, 200)
-	hasNot(t, c.get("/", 200), "1 of 1 milestone")
+	hasNot(t, c.get("/command-centre", 200), "1 of 1 milestone")
 }
 
 func TestLibraryAndConnections(t *testing.T) {
@@ -330,7 +339,7 @@ func TestLearningNeedsEvidence(t *testing.T) {
 	_, page = c.post(topic+"/levels", url.Values{"level": {"4"}, "day": {today}, "evidence": {"Wrote a page-table walker"}}, 200)
 	has(t, page, "Level 4 of 5", "Wrote a page-table walker")
 	c.post(topic+"/review", url.Values{"day": {today}}, 200)
-	has(t, c.get("/", 200), "Review Virtual memory")
+	has(t, c.get("/command-centre", 200), "Review Virtual memory")
 
 	id := strings.TrimPrefix(path, "/learning/")
 	c.post("/entities/"+id+"/trash", nil, 200)
@@ -419,7 +428,7 @@ func TestSettingsCaptureAndExport(t *testing.T) {
 	_, page := c.post("/settings/profile", url.Values{"name": {"Ada L"}, "timezone": {"Mars/Base"}, "day_starts_at": {"3"}}, 200)
 	has(t, page, "Choose a timezone")
 	c.post("/settings/profile", url.Values{"name": {"Ada L"}, "timezone": {"America/New_York"}, "day_starts_at": {"3"}}, 200)
-	has(t, c.get("/", 200), "Ada L")
+	has(t, c.get("/command-centre", 200), "Ada L")
 
 	res, body := c.do("GET", "/settings/export", nil, nil)
 	if res.Header.Get("Content-Type") != "application/zip" {
@@ -454,7 +463,7 @@ func TestSettingsCaptureAndExport(t *testing.T) {
 func TestEmptyPagesRender(t *testing.T) {
 	t.Parallel()
 	c := newClient(t)
-	for _, p := range []string{"/", "/journal", "/journal/new", "/thinking", "/thinking/new", "/goals", "/goals/new", "/tasks", "/habits", "/chronicle",
+	for _, p := range []string{"/", "/command-centre", "/journal", "/journal/new", "/thinking", "/thinking/new", "/goals", "/goals/new", "/tasks", "/habits", "/chronicle",
 		"/chronicle/year/2026", "/chronicle/day/2026-12-30", "/chronicle/events/new", "/library", "/library/new", "/learning", "/learning/new", "/trash", "/search", "/settings"} {
 		body := c.get(p, 200)
 		if !strings.HasSuffix(strings.TrimSpace(body), "</html>") {

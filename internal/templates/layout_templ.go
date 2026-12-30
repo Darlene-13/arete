@@ -373,7 +373,7 @@ func errorBody(status int, message string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</h1><p class=\"mt-6\"><a class=\"btn\" href=\"/\">Go to the Command Centre</a></p><p class=\"meta mt-6\">Error ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</h1><p class=\"mt-6\"><a class=\"btn\" href=\"/command-centre\">Go to the Command Centre</a></p><p class=\"meta mt-6\">Error ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -99,7 +99,7 @@ templ Bare(title string, body templ.Component) {
 
 templ errorBody(status int, message string) {
 	<h1 class="h2 mt-10">{ message }</h1>
-	<p class="mt-6"><a class="btn" href="/">Go to the Command Centre</a></p>
+	<p class="mt-6"><a class="btn" href="/command-centre">Go to the Command Centre</a></p>
 	<p class="meta mt-6">Error { num(status) }</p>
 }
 

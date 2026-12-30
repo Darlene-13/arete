@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,6 +12,17 @@ import (
 	"github.com/Darlene-13/arete/internal/postgres/db"
 	"github.com/Darlene-13/arete/internal/templates"
 )
+
+func (h *Handlers) LandingHandler(c *gin.Context) error {
+	u := middleware.Owner(c)
+	today := u.Today()
+	activity, err := h.chronicle.Activity(c.Request.Context(), u.ID, civil.Date(today.Year(), 1, 1), civil.Date(today.Year()+1, 1, 1))
+	if err != nil {
+		return err
+	}
+	h.page(c, http.StatusOK, templates.Landing(today, activity))
+	return nil
+}
 
 func (h *Handlers) HomeHandler(c *gin.Context) error {
 	ctx, u := c.Request.Context(), middleware.Owner(c)

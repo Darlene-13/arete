@@ -85,7 +85,7 @@ func (h *Handlers) CaptureHandler(c *gin.Context) error {
 		return nil
 	}
 	h.flash(c, "Captured.", "")
-	return h.done(c, "/")
+	return h.done(c, "/command-centre")
 }
 
 func (h *Handlers) NoteReadHandler(c *gin.Context) error {

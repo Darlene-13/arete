@@ -30,7 +30,8 @@ func New(cfg config.Config, log *slog.Logger, store *postgres.Store, public fs.F
 }
 
 func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
-	r.GET("/", h.Handle(h.HomeHandler))
+	r.GET("/", h.Handle(h.LandingHandler))
+	r.GET("/command-centre", h.Handle(h.HomeHandler))
 
 	journal := r.Group("/journal")
 	{

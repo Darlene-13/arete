@@ -57,7 +57,7 @@ func (h *Handlers) Fail(c *gin.Context, err error) {
 		c.String(status, message)
 	case status == http.StatusUnprocessableEntity && c.Request.Method == http.MethodPost:
 		h.flash(c, "", message)
-		c.Redirect(http.StatusSeeOther, back(c, "/"))
+		c.Redirect(http.StatusSeeOther, back(c, "/command-centre"))
 	default:
 		h.page(c, status, templates.Error(status, message))
 	}
