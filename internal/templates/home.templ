@@ -38,6 +38,7 @@ templ Home(d HomeData) {
 				<p>You’ve written today: <a href={ templ.SafeURL("/journal/" + d.Written[0].ID.String()) }>{ entryTitle(d.Written[0].Title, d.Written[0].Day) }</a></p>
 			}
 		</div>
+		@flower("masthead-flower", d.Today, d.Year)
 	</header>
 	@yearLine(d.Today, d.Year)
 	<div class="front">

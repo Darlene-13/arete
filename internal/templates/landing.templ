@@ -13,17 +13,13 @@ templ Landing(today time.Time, activity map[time.Time]models.Activity) {
 			@head("The art of becoming")
 		</head>
 		<body class="landing">
-			<svg class="landing-rings" viewBox="0 0 2000 2000" aria-hidden="true">
-				for _, r := range yearRings(today, activity) {
-					<path class={ r.Class } d={ r.Path }></path>
-				}
-			</svg>
+			@flower("landing-flower", today, activity)
 			<main class="landing-text">
 				<h1 class="landing-name">ARETÉ</h1>
 				<p class="landing-tagline">The art of becoming</p>
 				<a class="landing-enter" href="/command-centre">Enter the Command Centre</a>
 			</main>
-			<p class="landing-caption">Every ring is a week of { yearOf(today) }. The bright ones are weeks you recorded.</p>
+			<p class="landing-caption">Every petal is a week of { yearOf(today) }. The deepest ones are weeks you recorded, and gold is this one.</p>
 		</body>
 	</html>
 }
