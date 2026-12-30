@@ -26,6 +26,8 @@ Each entry records what was chosen and what would change it.
 
 **Gym numbers are worked out from the sets, never stored.** Records, estimated maxes, weekly totals and “last time” all come from the logged sets, so correcting an old set corrects everything after it. Weights are whole grams and distances whole metres. The estimated max uses the Epley formula and ignores sets above 12 reps, where it becomes unreliable. Warm-ups never count.
 
+**The focus timer runs in the browser and saves only finished time.** The clock, countdown and settings live on the device, so a session survives a reload and a lost connection. Each session carries its own ID, so sending it twice still counts it once. Focus time of a minute or more is saved even when a session is cut short.
+
 **A new journal page is a draft until you press Done.** Autosave keeps the text either way, so closing the tab halfway leaves a draft rather than something that looks finished. Drafts are listed first in the Journal and in the Command Centre, and stay out of the main list until they’re done.
 
 **Daily Stoic pages are journal entries.** They are a kind of entry, so autosave, history, search, export and the Chronicle work without new code. The Journal’s own list leaves them out unless you search or ask for that kind, so a daily practice doesn’t bury everything else. The book’s text is copyrighted and isn’t stored in the app; only the theme of each month is.

@@ -1,0 +1,201 @@
+package templates
+
+import "github.com/Darlene-13/arete/internal/models"
+
+templ Focus(d FocusData) {
+	<!DOCTYPE html>
+	<html lang="en" class="focus-root" data-scene="espresso" data-glow="amber" data-view="home">
+		<head>
+			@head("Focus")
+			<script src={ asset("js/focus.js") }></script>
+		</head>
+		<body class="focus" data-today={ num(d.Seconds) }>
+			<header class="focus-top">
+				<a class="wordmark" href="/command-centre" aria-label="ARETÉ, back to Command Centre">ARETÉ</a>
+				<p class="focus-line">{ d.line() }</p>
+			</header>
+			<main class="focus-stage">
+				<h1 class="focus-hello">{ Greeting(d.User) }.</h1>
+				<div class="focus-ask">
+					<label class="sr-only" for="focus-label">What do you want to focus on?</label>
+					<input id="focus-label" type="text" maxlength="200" list="focus-tasks" placeholder="What do you want to focus on?" autocomplete="off"/>
+					<datalist id="focus-tasks">
+						for _, t := range d.tasks() {
+							<option value={ t.Title } data-id={ t.ID.String() }></option>
+						}
+					</datalist>
+					<button id="focus-tick" type="button" hidden>Tick off this task</button>
+				</div>
+				<div class="focus-phases" role="group" aria-label="Timer">
+					for _, p := range focusPhases {
+						<button type="button" data-phase={ p.Key } aria-pressed="false">{ p.Label }</button>
+					}
+				</div>
+				<p class="focus-rounds" id="focus-rounds" role="img" aria-label="Sessions finished"></p>
+				<div class="face">
+					<ul class="face-week" aria-hidden="true">
+						for _, w := range weekLetters {
+							<li>{ w }</li>
+						}
+					</ul>
+					<div class="face-digits" id="face" aria-hidden="true"></div>
+					<p class="face-under" aria-hidden="true">
+						<span><b id="face-minutes"></b><small>min focused</small></span>
+						<span><b id="face-month"></b><small>M</small><b id="face-day"></b><small>D</small></span>
+					</p>
+				</div>
+				<p class="sr-only" id="face-text"></p>
+				<p class="focus-date" id="focus-date"></p>
+				<div class="focus-controls">
+					<button class="focus-start" id="focus-start" type="button">Start</button>
+					<button id="focus-reset" type="button">Reset</button>
+					<button id="focus-skip" type="button">Skip</button>
+				</div>
+				<p class="focus-note" id="focus-note" role="status"></p>
+				<noscript><p>The clock and timer need JavaScript turned on.</p></noscript>
+			</main>
+			<footer class="focus-bar">
+				<div class="focus-pill">
+					<a href="/tasks">To-do</a>
+					<a href="/focus/record">Focus record</a>
+				</div>
+				<div class="focus-pill" role="group" aria-label="View">
+					for _, v := range focusViews {
+						<button type="button" data-view-button={ v.Key } aria-pressed="false">{ v.Label }</button>
+					}
+				</div>
+				<div class="focus-pill">
+					<button type="button" id="focus-sound" aria-pressed="false">Sound</button>
+					<button type="button" id="focus-settings-open">Settings</button>
+					<button type="button" id="focus-full" hidden>Full screen</button>
+				</div>
+			</footer>
+			@focusSettings()
+		</body>
+	</html>
+}
+
+templ focusChoices(name, legend string, choices []focusChoice) {
+	<fieldset class={ "focus-choice", "focus-choice-" + name }>
+		<legend>{ legend }</legend>
+		<div>
+			for _, c := range choices {
+				<label data-choice={ c.Key }>
+					<input type="radio" name={ name } value={ c.Key }/>
+					<span>{ c.Label }</span>
+				</label>
+			}
+		</div>
+	</fieldset>
+}
+
+templ focusLength(name, text, limit string) {
+	<label class="focus-length">
+		<span>{ text }</span>
+		<input class="input" type="number" name={ name } min="1" max={ limit } inputmode="numeric"/>
+	</label>
+}
+
+templ focusSwitch(name, text string) {
+	<label class="focus-switch">
+		<input type="checkbox" name={ name }/>
+		<span>{ text }</span>
+	</label>
+}
+
+templ focusSettings() {
+	<dialog class="focus-settings" id="focus-settings" aria-labelledby="focus-settings-title">
+		<form method="dialog">
+			<header>
+				<h2 class="h2" id="focus-settings-title">Settings</h2>
+				<button class="btn-quiet" type="submit">Close</button>
+			</header>
+			@focusChoices("face", "Clock", focusFaces)
+			@focusChoices("glow", "Digital clock colour", focusGlows)
+			@focusSwitch("hour12", "12-hour time")
+			@focusSwitch("seconds", "Show seconds")
+			@focusChoices("scene", "Background", focusScenes)
+			@focusChoices("sound", "Background sound", focusSounds)
+			<fieldset class="focus-choice">
+				<legend>Timer</legend>
+				<div class="focus-lengths">
+					@focusLength("focusMinutes", "Focus, minutes", "180")
+					@focusLength("shortMinutes", "Short break, minutes", "60")
+					@focusLength("longMinutes", "Long break, minutes", "120")
+					@focusLength("rounds", "Sessions before a long break", "8")
+				</div>
+			</fieldset>
+			@focusSwitch("auto", "Start the next timer by itself")
+			@focusSwitch("chime", "Chime when time is up")
+			<p class="meta">These settings are kept on this device. Press Space to start or pause, and F for full screen.</p>
+		</form>
+	</dialog>
+}
+
+templ FocusRecord(r models.FocusRecord, u models.Owner) {
+	@heading("Focus record", "") {
+		<a class="btn" href="/focus">Start focusing</a>
+	}
+	if len(r.Recent) == 0 {
+		<div class="panel">
+			<p class="empty">Your focus time will appear here. Any session of a minute or more counts, even if you stop early.</p>
+		</div>
+	} else {
+		<div class="front">
+			<div class="front-main">
+				<section class="panel">
+					<h2 class="sr-only">Summary</h2>
+					<dl class="gym-stats">
+						<div><dt>Today</dt><dd>{ focusTime(r.Today) }</dd></div>
+						<div><dt>This week</dt><dd>{ focusTime(r.Week) }</dd></div>
+						<div><dt>Days in a row</dt><dd>{ plural(int64(r.Streak), "day", "days") }</dd></div>
+						if r.Best.Seconds > 0 {
+							<div><dt>Best day, { r.Best.Day.Format("2 Jan") }</dt><dd>{ focusTime(r.Best.Seconds) }</dd></div>
+						}
+					</dl>
+				</section>
+				if c := focusBars(r.Days); len(c.Marks) > 0 {
+					<section class="panel">
+						<h2 class="h3">Minutes each day</h2>
+						<p class="meta">Last fourteen days. { plural(int64(r.SessionsWeek), "session", "sessions") } this week.</p>
+						@chartView(c)
+					</section>
+				}
+				if len(r.Labels) > 0 {
+					<section class="panel">
+						<h2 class="h3">Where the time went</h2>
+						<p class="meta">Last thirty days.</p>
+						<ul class="focus-shares">
+							for _, l := range r.Labels {
+								<li>
+									<span>{ titleOr(l.Label, "No name given") }</span>
+									<span class="meta">{ focusTime(int(l.Seconds)) }, { plural(int64(l.Sessions), "session", "sessions") }</span>
+									<svg aria-hidden="true"><rect width={ focusShare(l.Seconds, r.Labels[0].Seconds) + "%" } height="6" rx="3"></rect></svg>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+			</div>
+			<div class="front-side">
+				<section class="panel">
+					<h2 class="h3">Latest sessions</h2>
+					<ul class="rows">
+						for _, s := range r.Recent {
+							<li class="row">
+								<span>
+									{ titleOr(s.Label, "No name given") }
+									<br/>
+									<span class="meta">{ stamp(s.StartedAt, u) }, { focusTime(int(s.Seconds)) }</span>
+								</span>
+								<form method="post" action={ templ.SafeURL("/focus/sessions/" + s.ID.String() + "/delete") } data-confirm="Delete this session? Its time will be taken off your record.">
+									<button class="btn-tiny" type="submit" aria-label={ "Delete the session from " + stamp(s.StartedAt, u) }>Delete</button>
+								</form>
+							</li>
+						}
+					</ul>
+				</section>
+			</div>
+		</div>
+	}
+}

@@ -12,6 +12,7 @@ type HomeData struct {
 	Today     time.Time
 	Year      map[time.Time]models.Activity
 	Stoic     *db.ListJournalEntriesRow
+	Focused   int
 	Drafts    []db.ListJournalEntriesRow
 	Tasks     []Task
 	Habits    []models.Habit
@@ -104,6 +105,17 @@ templ Home(d HomeData) {
 					@draftRows(d.Drafts[:min(3, len(d.Drafts))], d.Page.User)
 				</section>
 			}
+			<section class="panel">
+				<div class="panel-head">
+					<h2 class="h3">Focus</h2>
+					<a class="meta" href="/focus/record">Focus record</a>
+				</div>
+				if d.Focused > 0 {
+					<p class="mt-2">{ focusTime(d.Focused) } focused today. <a href="/focus">Keep going</a></p>
+				} else {
+					<p class="mt-2"><a href="/focus">Start a focus session</a></p>
+				}
+			</section>
 			<section class="panel">
 				<div class="panel-head">
 					<h2 class="h3">Daily Stoic</h2>

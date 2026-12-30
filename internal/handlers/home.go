@@ -51,6 +51,7 @@ func (h *Handlers) HomeHandler(c *gin.Context) error {
 		},
 		func() (err error) { d.Deadlines, err = h.goals.Deadlines(ctx, u, 14); return err },
 		func() (err error) { d.Stoic, err = h.journal.StoicOn(ctx, u.ID, today); return err },
+		func() (err error) { d.Focused, err = h.focus.Today(ctx, u); return err },
 		func() (err error) { d.Drafts, err = h.journal.Drafts(ctx, u.ID); return err },
 		func() (err error) { d.Goals, err = h.goals.List(ctx, u.ID, &active); return err },
 		func() (err error) { d.Reading, err = h.library.List(ctx, u.ID, &reading, nil); return err },

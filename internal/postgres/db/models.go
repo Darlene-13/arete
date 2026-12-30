@@ -80,6 +80,16 @@ type Exercise struct {
 	CreatedAt  time.Time
 }
 
+type FocusSession struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TaskID    *uuid.UUID
+	Label     string
+	Day       time.Time
+	StartedAt time.Time
+	Seconds   int32
+}
+
 type GlobalRecord struct {
 	ID   uuid.UUID
 	Kind string

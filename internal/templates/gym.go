@@ -316,39 +316,51 @@ func lineChart(name, unit string, points []chartPoint) chart {
 	return c
 }
 
-func weekBars(weeks []models.GymWeek) chart {
-	c := chart{Name: "Sets each week"}
-	high := 0
-	for _, w := range weeks {
-		high = max(high, w.Sets)
+type bar struct {
+	Value        float64
+	Title, Label string
+}
+
+func barChart(name, from, to string, bars []bar) chart {
+	c := chart{Name: name, From: from, To: to}
+	high := 0.0
+	for _, b := range bars {
+		high = max(high, b.Value)
 	}
 	if high == 0 {
 		return c
 	}
-	step := max(1, niceStep(float64(high), 3))
-	count := int(math.Ceil(float64(high)/step - 1e-9))
+	step := max(1, niceStep(high, 3))
+	count := int(math.Ceil(high/step - 1e-9))
 	top := step * float64(count)
 	y := func(v float64) float64 { return chartTop + chartPlotHeight*(1-v/top) }
-	band := (chartWidth - chartLeft) / float64(len(weeks))
-	for i, w := range weeks {
+	band := (chartWidth - chartLeft) / float64(len(bars))
+	for i, b := range bars {
 		x := chartLeft + band*float64(i)
 		width := min(16, band-4)
-		m := chartMark{HitX: px(x), HitW: px(band), X: px(x + band/2), Y: px(y(float64(w.Sets)) - 5),
-			Title: "Week of " + shortDay(w.Start) + ": " + plural(int64(w.Sets), "set", "sets") + ", " + plural(int64(w.Workouts), "workout", "workouts")}
-		if w.Sets > 0 {
-			left, right, up, down := x+(band-width)/2, x+(band+width)/2, y(float64(w.Sets)), y(0)
+		m := chartMark{HitX: px(x), HitW: px(band), X: px(x + band/2), Y: px(y(b.Value) - 5), Title: b.Title}
+		if b.Value > 0 {
+			left, right, up, down := x+(band-width)/2, x+(band+width)/2, y(b.Value), y(0)
 			r := min(4, down-up)
 			m.H = fmt.Sprintf("M%s %sV%sQ%s %s %s %sH%sQ%s %s %s %sV%sZ", px(left), px(down), px(up+r), px(left), px(up), px(left+r), px(up),
 				px(right-r), px(right), px(up), px(right), px(up+r), px(down))
-		}
-		if i == len(weeks)-1 && w.Sets > 0 {
-			m.Label = num(w.Sets)
+			if i == len(bars)-1 {
+				m.Label = b.Label
+			}
 		}
 		c.Marks = append(c.Marks, m)
 	}
 	c.Ticks = ticksFor(0, step, count, y)
-	c.From, c.To = weeks[0].Start.Format("2 Jan"), "This week"
 	return c
+}
+
+func weekBars(weeks []models.GymWeek) chart {
+	bars := make([]bar, len(weeks))
+	for i, w := range weeks {
+		bars[i] = bar{Value: float64(w.Sets), Label: num(w.Sets),
+			Title: "Week of " + shortDay(w.Start) + ": " + plural(int64(w.Sets), "set", "sets") + ", " + plural(int64(w.Workouts), "workout", "workouts")}
+	}
+	return barChart("Sets each week", weeks[0].Start.Format("2 Jan"), "This week", bars)
 }
 
 func exerciseCharts(measure string, sessions []models.GymSession) (out []chart) {

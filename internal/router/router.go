@@ -100,6 +100,14 @@ func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
 		tasks.POST("/:id/delete", h.Handle(h.TaskDeleteHandler))
 	}
 
+	focus := r.Group("/focus")
+	{
+		focus.GET("", h.Handle(h.FocusHandler))
+		focus.GET("/record", h.Handle(h.FocusRecordHandler))
+		focus.POST("/sessions", h.Handle(h.FocusSaveHandler))
+		focus.POST("/sessions/:id/delete", h.Handle(h.FocusDeleteHandler))
+	}
+
 	gym := r.Group("/gym")
 	{
 		gym.GET("", h.Handle(h.GymHandler))

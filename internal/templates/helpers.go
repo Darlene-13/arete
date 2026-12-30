@@ -46,6 +46,7 @@ type navItem struct{ Key, Href, Label string }
 var mainNav = []navItem{
 	{"home", "/command-centre", "Command Centre"},
 	{"tasks", "/tasks", "To-do"},
+	{"focus", "/focus", "Focus"},
 	{"journal", "/journal", "Journal"},
 	{"stoic", "/stoic", "Daily Stoic"},
 	{"chronicle", "/chronicle", "Chronicle"},
