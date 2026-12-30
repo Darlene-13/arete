@@ -1,0 +1,6 @@
+.env
+.idea/
+.vercel/
+/bin/
+/backups/
+node_modules/

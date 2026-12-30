@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: arete
+      POSTGRES_PASSWORD: arete
+      POSTGRES_DB: arete
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "arete"]
+      interval: 1s
+      retries: 60
+volumes:
+  db:
