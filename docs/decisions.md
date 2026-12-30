@@ -6,7 +6,9 @@ Each entry records what was chosen and what would change it.
 
 **No work after the response.** Vercel does not document background work for Go, so everything finishes inside the request.
 
-**Layers.** `cmd` starts things. `internal/web` reads requests and renders pages. `internal/{journal,goals,library,learning,chronicle,notes,entity,owner}` hold the rules. `queries/*.sql` is compiled to typed Go by sqlc. Rules never live in handlers.
+**Layers.** Folders are named by role: `router`, `middleware`, `handlers`, `models`, `postgres`, `migrations`, `templates`, with one file per feature inside each. `models` holds the rules, and sqlc compiles `internal/postgres/queries/*.sql` to typed Go. Rules never live in handlers. There is no `external`, `workers`, queue or cache folder because nothing needs one yet; add `internal/workers` or `external` when something does.
+
+**No global database handle.** The connection is passed to each model instead of living in a package variable, so every test can have its own database and run beside the others.
 
 **One `entities` table underneath.** Anything that can be tagged, linked, searched or trashed has a row there, and its own table points back with a composite `(id, kind)` foreign key. That gives connections between any two things without a join table per pair.
 
@@ -16,7 +18,7 @@ Each entry records what was chosen and what would change it.
 
 **Progress needs evidence.** Study time never raises a topic's level, and level 3 and above must say what shows it.
 
-**No login in the app.** ARETÉ has one owner, so access is controlled in front of it, by Vercel Authentication set to All Deployments. The app cannot detect whether that is on. On any other host, put it behind an equivalent such as a VPN or an authenticating proxy. In development it listens only on this computer. Cross-site requests are still refused by the standard library's origin check.
+**No login in the app.** ARETÉ has one owner, so access is controlled in front of it, by Vercel Authentication set to All Deployments. The app cannot detect whether that is on. On any other host, put it behind an equivalent such as a VPN or an authenticating proxy. Unless `APP_ENV=production`, which only the Vercel build sets by default, it listens only on this computer. Another host must set that itself. Cross-site requests are still refused by the standard library's origin check.
 
 **A strict content security policy.** No inline scripts or styles, and nothing loaded from other sites. This is why there is no Alpine.js, which needs a looser policy or a special build. htmx and one small script were enough.
 
