@@ -166,7 +166,7 @@ func TestLandingLeadsToTheCommandCentre(t *testing.T) {
 	page := c.get("/", 200)
 	has(t, page, `href="/command-centre"`, "url(#petal-now)")
 	hasNot(t, page, "url(#petal-lived)")
-	has(t, c.get("/command-centre", 200), `aria-current="page"`)
+	has(t, c.get("/command-centre", 200), `aria-current="page"`, `data-set-mode="light"`, `data-set-mode="dark"`, `data-set-mode="auto"`, "/static/js/theme.js")
 }
 
 func TestRequestsFromOtherSitesAreRefused(t *testing.T) {
