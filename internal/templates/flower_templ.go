@@ -136,19 +136,19 @@ func flower(class string, today time.Time, activity map[time.Time]models.Activit
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = gradient("past", "#e27f9f", "#fbd3dd").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = gradient("past", "#5a3d29", "#94694a").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = gradient("lived", "#8f1d4b", "#e8638b").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = gradient("lived", "#b07442", "#efcfa4").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = gradient("now", "#d98a1f", "#ffe3a3").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = gradient("now", "#d9962b", "#ffe08a").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = gradient("ahead", "#fdeef1", "#fff8f8").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = gradient("ahead", "#a47a4c", "#c79a68").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

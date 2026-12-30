@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "arete-shell-2";
+const CACHE = "arete-shell-3";
 const SHELL = ["/offline.html", "/static/offline.css", "/static/icons/icon.svg"];
 
 self.addEventListener("install", (e) => {

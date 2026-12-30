@@ -16,10 +16,10 @@ templ gradient(kind, base, tip string) {
 templ flower(class string, today time.Time, activity map[time.Time]models.Activity) {
 	<svg class={ "flower", class } viewBox="0 0 2000 2000" aria-hidden="true">
 		<defs>
-			@gradient("past", "#e27f9f", "#fbd3dd")
-			@gradient("lived", "#8f1d4b", "#e8638b")
-			@gradient("now", "#d98a1f", "#ffe3a3")
-			@gradient("ahead", "#fdeef1", "#fff8f8")
+			@gradient("past", "#5a3d29", "#94694a")
+			@gradient("lived", "#b07442", "#efcfa4")
+			@gradient("now", "#d9962b", "#ffe08a")
+			@gradient("ahead", "#a47a4c", "#c79a68")
 		</defs>
 		for _, p := range yearPetals(today, activity) {
 			<g transform={ p.Place }>
