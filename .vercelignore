@@ -1,0 +1,8 @@
+.env
+.env.*
+.idea
+.github
+docs
+web
+bin
+compose.yaml
