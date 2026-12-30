@@ -91,7 +91,7 @@
   .modes button { min-height: 2.25rem; border-radius: 99px; font-size: .875rem; color: #dccdb7; }
   .modes button:hover { color: #fff6e6; }
   .modes button[aria-pressed="true"] { background: #ecd3a8; color: var(--color-espresso); font-weight: 600; }
-  .page { width: 100%; padding: 1.75rem 1.25rem calc(5rem + env(safe-area-inset-bottom)); min-width: 0; }
+  .page { width: 100%; padding: 1.75rem 1.25rem 3rem; min-width: 0; }
 
   @media (min-width: 60rem) {
     .shell { grid-template: 1fr / 17rem minmax(0, 1fr); }
@@ -103,7 +103,7 @@
     .menu-wide { display: flex; flex: 1; margin-top: 1.25rem; }
     .menu-wide nav { display: flex; flex-direction: column; flex: 1; }
     .menu-wide .nav-tools { margin-top: auto; }
-    .page { padding: 3rem clamp(3rem, 4vw, 6rem) 6rem; }
+    .page { padding: 2rem clamp(3rem, 4vw, 6rem) 4rem; }
   }
 
   @media (min-width: 60rem) and (max-height: 58rem) { .spine nav a, .sprig { height: 1.9375rem; } }
@@ -113,6 +113,22 @@
     .menu-wide { margin-top: .25rem; }
     .spine nav a, .sprig { height: 1.6875rem; }
   }
+
+  .stage { display: flex; flex-direction: column; min-width: 0; }
+  .stage > .page { flex: 1; }
+  .ribbon { display: flex; align-items: center; min-width: 0; color: light-dark(#66503d, #cdb99e); }
+  .ribbon-top { padding-top: 1rem; }
+  .ribbon-bottom { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .ribbon-window { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 4rem calc(100% - 4rem), transparent); }
+  .ribbon-track { display: flex; width: max-content; animation: drift 110s linear infinite; }
+  .ribbon-bottom .ribbon-track { animation-direction: reverse; }
+  .ribbon-window:hover .ribbon-track, .ribbons-still .ribbon-track { animation-play-state: paused; }
+  .ribbon ul { display: flex; flex: none; }
+  .ribbon li { display: flex; align-items: center; gap: .75rem; padding-right: 2.25rem; white-space: nowrap; }
+  .ribbon em { font-family: var(--font-display); font-variation-settings: "opsz" 11; font-size: 1.25rem; line-height: 2.25rem; color: light-dark(#7a4f28, #e5c592); }
+  .ribbon .blossom { width: 1.125rem; height: 1.125rem; margin-right: .75rem; }
+  .ribbon-pause { flex: none; min-height: 2.25rem; padding: 0 1.25rem; font-size: .875rem; color: var(--color-muted); text-decoration: underline; text-decoration-color: var(--color-rule); text-underline-offset: .2em; }
+  .stage:has(.editor) .ribbon { display: none; }
 
   .threshold { background: var(--color-espresso); color: var(--color-cream); }
   .threshold-inner { max-width: 25rem; margin: 0 auto; padding: max(12dvh, 3rem) 1.5rem 3rem; }
@@ -480,7 +496,12 @@
 
 @keyframes bloom { from { transform: scale(0); } to { transform: scale(1); } }
 
+@keyframes drift { to { transform: translateX(-50%); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .ribbon-track { animation: none !important; width: auto; }
+  .ribbon-copy, .ribbon-pause { display: none; }
+  .ribbon-window { overflow-x: auto; scrollbar-width: none; }
   .petal { animation: none !important; }
   @view-transition { navigation: none; }
   * { transition: none !important; }

@@ -37,17 +37,25 @@ templ Layout(p Page, body templ.Component) {
 						@nav(p)
 					</div>
 				</header>
-				<main id="main" class="page" tabindex="-1">
-					<div id="messages" role="status" aria-live="polite">
-						if p.Notice != "" {
-							<p class="notice">{ p.Notice }</p>
+				<div class="stage">
+					@ribbon("ribbon-top", "Beautiful words", headerWords)
+					<main id="main" class="page" tabindex="-1">
+						<div id="messages" role="status" aria-live="polite">
+							if p.Notice != "" {
+								<p class="notice">{ p.Notice }</p>
+							}
+							if p.Alert != "" {
+								<p class="alert">{ p.Alert }</p>
+							}
+						</div>
+						@body
+					</main>
+					<footer>
+						@ribbon("ribbon-bottom", "Kind words", footerWords) {
+							<button class="ribbon-pause" type="button" data-ribbon-pause hidden>Pause</button>
 						}
-						if p.Alert != "" {
-							<p class="alert">{ p.Alert }</p>
-						}
-					</div>
-					@body
-				</main>
+					</footer>
+				</div>
 			</div>
 		</body>
 	</html>

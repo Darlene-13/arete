@@ -1,0 +1,29 @@
+package templates
+
+templ ribbon(class, name string, words []ribbonWord) {
+	<div class={ "ribbon", class } role="group" aria-label={ name }>
+		<div class="ribbon-window">
+			<div class="ribbon-track" data-ribbon>
+				@ribbonWords(words)
+				<div class="ribbon-copy" aria-hidden="true">
+					@ribbonWords(words)
+				</div>
+			</div>
+		</div>
+		{ children... }
+	</div>
+}
+
+templ ribbonWords(words []ribbonWord) {
+	<ul>
+		for _, w := range words {
+			<li>
+				@blossom()
+				<em>{ w.Word }</em>
+				if w.Meaning != "" {
+					<span>{ w.Meaning }</span>
+				}
+			</li>
+		}
+	</ul>
+}

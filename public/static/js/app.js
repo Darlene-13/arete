@@ -59,6 +59,28 @@ document.addEventListener("htmx:afterRequest", (e) => {
   });
 });
 
+const ribbons = document.querySelectorAll("[data-ribbon]");
+const pause = document.querySelector("[data-ribbon-pause]");
+if (pause) startRibbons();
+
+function startRibbons() {
+  ribbons.forEach((r) => r.getAnimations().forEach((a) => {
+    a.currentTime = Date.now() % Number(a.effect.getComputedTiming().duration);
+  }));
+  const show = (still) => {
+    document.body.classList.toggle("ribbons-still", still);
+    pause.textContent = still ? "Play" : "Pause";
+    pause.setAttribute("aria-label", still ? "Move the words again" : "Stop the moving words");
+  };
+  pause.hidden = false;
+  show(localStorage.getItem("ribbons") === "still");
+  pause.addEventListener("click", () => {
+    const still = !document.body.classList.contains("ribbons-still");
+    localStorage.setItem("ribbons", still ? "still" : "moving");
+    show(still);
+  });
+}
+
 const rest = document.querySelector("[data-rest]");
 if (rest) startRest(rest);
 
