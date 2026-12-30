@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"slices"
 	"strings"
 	"uuid"
 
@@ -20,11 +21,15 @@ func (h *Handlers) PathListHandler(c *gin.Context) error {
 }
 
 func (h *Handlers) PathNewHandler(c *gin.Context) error {
-	return h.show(c, "New learning path", "learning", templates.PathEditor(templates.PathForm{Action: "/learning", Cancel: "/learning"}))
+	area, cancel := "", "/learning"
+	if a := c.Query("area"); slices.Contains(models.EngineeringAreas, a) {
+		area, cancel = a, "/engineering/"+a
+	}
+	return h.show(c, "New learning path", templates.PathNav(area), templates.PathEditor(templates.PathForm{Action: "/learning", Cancel: cancel, In: models.PathInput{Area: area}}))
 }
 
 func pathInput(f *form) models.PathInput {
-	return models.PathInput{Title: f.text("title"), Objectives: f.text("objectives"), Status: f.text("status"), Tags: models.ParseTags(f.text("tags")), Version: f.version()}
+	return models.PathInput{Title: f.text("title"), Objectives: f.text("objectives"), Status: f.text("status"), Area: f.text("area"), Tags: models.ParseTags(f.text("tags")), Version: f.version()}
 }
 
 func (h *Handlers) PathCreateHandler(c *gin.Context) error {
@@ -63,7 +68,7 @@ func (h *Handlers) PathReadHandler(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return h.show(c, d.Path.Title, "learning", templates.PathRead(d))
+	return h.show(c, d.Path.Title, templates.PathNav(d.Path.Area), templates.PathRead(d))
 }
 
 func (h *Handlers) PathEditHandler(c *gin.Context) error {
@@ -80,8 +85,8 @@ func (h *Handlers) PathEditHandler(c *gin.Context) error {
 		return err
 	}
 	path := "/learning/" + id.String()
-	return h.show(c, "Edit learning path", "learning", templates.PathEditor(templates.PathForm{Action: path, Cancel: path, Tags: strings.Join(tags, ", "),
-		In: models.PathInput{Title: p.Title, Objectives: p.Objectives, Status: p.Status, Version: p.Version}}))
+	return h.show(c, "Edit learning path", templates.PathNav(p.Area), templates.PathEditor(templates.PathForm{Action: path, Cancel: path, Tags: strings.Join(tags, ", "),
+		In: models.PathInput{Title: p.Title, Objectives: p.Objectives, Status: p.Status, Area: p.Area, Version: p.Version}}))
 }
 
 func (h *Handlers) PathUpdateHandler(c *gin.Context) error {
@@ -113,6 +118,9 @@ func (h *Handlers) TopicAddHandler(c *gin.Context) error {
 	}
 	if err := h.learning.AddTopic(c.Request.Context(), middleware.Owner(c).ID, id, c.PostForm("title")); err != nil {
 		return err
+	}
+	if area := c.PostForm("area"); slices.Contains(models.EngineeringAreas, area) {
+		return h.goTo(c, "/engineering/"+area, "")
 	}
 	return h.goTo(c, "/learning/"+id.String(), "")
 }
@@ -159,7 +167,7 @@ func (h *Handlers) TopicReadHandler(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return h.show(c, d.Topic.Title, "learning", templates.TopicRead(d))
+	return h.show(c, d.Topic.Title, templates.PathNav(d.Topic.Area), templates.TopicRead(d))
 }
 
 func (h *Handlers) onTopic(c *gin.Context, read func(id uuid.UUID, f *form) (change func() error)) error {

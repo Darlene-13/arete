@@ -23,6 +23,9 @@ templ PathList(paths []db.ListPathsRow) {
 			<li class="row">
 				<a class="row-title" href={ templ.SafeURL("/learning/" + p.ID.String()) }>{ p.Title }</a>
 				<span class="meta">
+					if p.Area != "" {
+						<span>{ AreaName(p.Area) }</span>
+					}
 					<span>{ label(p.Status) }</span>
 					<span>{ plural(p.Topics, "topic", "topics") }</span>
 					<span>{ duration(p.Minutes) } studied</span>
@@ -53,6 +56,15 @@ templ PathEditor(f PathForm) {
 			if f.In.Version > 0 {
 				@choose("status", "Status", f.In.Status, models.PathStatuses)
 			}
+			<label class="field">
+				<span>Software engineering area</span>
+				<select class="input" name="area">
+					<option value="">None</option>
+					for _, a := range models.EngineeringAreas {
+						<option value={ a } selected?={ a == f.In.Area }>{ AreaName(a) }</option>
+					}
+				</select>
+			</label>
 			@input(field{Name: "tags", Label: "Tags", Value: f.Tags, Hint: "Separate with commas.", Autocomplete: "off"}, f.Errors)
 		</div>
 		<div class="actions">
@@ -81,7 +93,12 @@ templ levelMeter(level int) {
 
 templ PathRead(d PathReadData) {
 	<header class="reading-head">
-		<p class="meta">{ label(d.Path.Status) }</p>
+		<p class="meta">
+			if d.Path.Area != "" {
+				<a href={ templ.SafeURL("/engineering/" + d.Path.Area) }>{ AreaName(d.Path.Area) }</a>
+			}
+			<span>{ label(d.Path.Status) }</span>
+		</p>
 		<h1 class="h1">{ d.Path.Title }</h1>
 		@tagLine(d.Tags)
 		if d.Path.Objectives != "" {

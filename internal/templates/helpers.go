@@ -50,6 +50,7 @@ var mainNav = []navItem{
 	{"chronicle", "/chronicle", "Chronicle"},
 	{"goals", "/goals", "Goals"},
 	{"library", "/library", "Library"},
+	{"engineering", "/engineering/backend", "Software Engineering"},
 	{"learning", "/learning", "Learning Lab"},
 	{"thinking", "/thinking", "Thinker’s Room"},
 }

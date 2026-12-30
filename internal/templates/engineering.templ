@@ -1,0 +1,113 @@
+package templates
+
+import (
+	"time"
+
+	"github.com/Darlene-13/arete/internal/models"
+	"github.com/Darlene-13/arete/internal/postgres/db"
+)
+
+type EngineeringData struct {
+	Area     string
+	Today    time.Time
+	Paths    []db.ListPathsRow
+	Topics   []db.ListAreaTopicsRow
+	Evidence []db.ListAreaEvidenceRow
+	Study    []db.ListAreaStudyRow
+}
+
+templ Engineering(d EngineeringData) {
+	@heading("Software Engineering", areaIntros[d.Area]) {
+		<a class="btn" href={ templ.SafeURL("/learning/new?area=" + d.Area) }>New path</a>
+	}
+	<nav class="tabs" aria-label="Areas">
+		for _, a := range models.EngineeringAreas {
+			<a
+				href={ templ.SafeURL("/engineering/" + a) }
+				if a == d.Area {
+					aria-current="page"
+				}
+			>{ AreaName(a) }</a>
+		}
+	</nav>
+	if len(d.Paths) == 0 {
+		<div class="blank">
+			<p class="blank-line">Nothing in { AreaName(d.Area) } yet.</p>
+			<p>Start a path for something you want to master, then break it into topics. Already have one in the Learning Lab? Edit it and choose this area.</p>
+		</div>
+	} else {
+		<p class="meta">{ duration(d.minutes()) } studied. { d.built() } of { plural(int64(len(d.Topics)), "topic", "topics") } you can build on your own.</p>
+		<div class="front">
+			<div class="front-main">
+				for _, p := range d.Paths {
+					<section class="panel" aria-labelledby={ "path-" + p.ID.String() }>
+						<div class="panel-head">
+							<h2 class="h2" id={ "path-" + p.ID.String() }><a class="row-title" href={ templ.SafeURL("/learning/" + p.ID.String()) }>{ p.Title }</a></h2>
+							<span class="meta">
+								if p.Status != "active" {
+									{ label(p.Status) },
+								}
+								{ duration(p.Minutes) }
+							</span>
+						</div>
+						<ul class="rows">
+							for _, t := range d.topicsOf(p.ID) {
+								<li class="row">
+									<a href={ templ.SafeURL("/topics/" + t.ID.String()) }>{ t.Title }</a>
+									<span class="meta">
+										if t.NextReview != nil {
+											<span>Review { relDay(*t.NextReview, d.Today) }</span>
+										}
+										<span>{ levelName(int(t.Level)) }</span>
+										@levelMeter(int(t.Level))
+									</span>
+								</li>
+							}
+						</ul>
+						<form class="inline-form" method="post" action={ templ.SafeURL("/learning/" + p.ID.String() + "/topics") }>
+							<input type="hidden" name="area" value={ d.Area }/>
+							<label class="grow"><span class="sr-only">New topic in { p.Title }</span><input class="input" name="title" required maxlength="300" placeholder="New topic" autocomplete="off"/></label>
+							<button class="btn-quiet" type="submit">Add topic</button>
+						</form>
+					</section>
+				}
+			</div>
+			<div class="front-side">
+				<section class="panel" aria-labelledby="proof-title">
+					<h2 class="h3" id="proof-title">What you can show</h2>
+					if len(d.Evidence) == 0 {
+						<p class="empty">When you explain or build something, record it on its topic and the proof appears here.</p>
+					}
+					<ul class="rows">
+						for _, e := range d.Evidence {
+							<li class="row row-tall">
+								<a href={ templ.SafeURL("/topics/" + e.TopicID.String()) }>{ e.Title }</a>
+								<span class="meta">{ levelName(int(e.Level)) }, { shortDay(e.ReachedDay) }</span>
+								if e.Evidence != nil {
+									<p>{ *e.Evidence }</p>
+								}
+								if e.EvidenceUrl != nil {
+									<a class="meta" href={ templ.URL(*e.EvidenceUrl) } target="_blank" rel="noopener noreferrer">{ *e.EvidenceUrl }</a>
+								}
+							</li>
+						}
+					</ul>
+				</section>
+				<section class="panel" aria-labelledby="recent-study-title">
+					<h2 class="h3" id="recent-study-title">Recent study</h2>
+					if len(d.Study) == 0 {
+						<p class="empty">Open a topic to log what you studied or built.</p>
+					}
+					<ul class="rows">
+						for _, s := range d.Study {
+							<li class="row">
+								<a href={ templ.SafeURL("/topics/" + s.TopicID.String()) }>{ s.Title }</a>
+								<span class="meta">{ label(s.Activity) }, { duration(int64(s.Minutes)) }, { relDay(s.Day, d.Today) }</span>
+							</li>
+						}
+					</ul>
+				</section>
+			</div>
+		</div>
+	}
+}

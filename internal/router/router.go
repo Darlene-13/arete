@@ -122,6 +122,12 @@ func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
 
 	r.POST("/reading-sessions/:id/delete", h.Handle(h.BookSessionDeleteHandler))
 
+	engineering := r.Group("/engineering")
+	{
+		engineering.GET("", h.Handle(h.EngineeringHandler))
+		engineering.GET("/:area", h.Handle(h.EngineeringAreaHandler))
+	}
+
 	learning := r.Group("/learning")
 	{
 		learning.GET("", h.Handle(h.PathListHandler))

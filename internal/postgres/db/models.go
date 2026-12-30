@@ -109,6 +109,7 @@ type LearningPath struct {
 	Kind       string
 	Objectives string
 	Status     string
+	Area       string
 }
 
 type LearningResource struct {

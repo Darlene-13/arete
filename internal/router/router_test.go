@@ -464,7 +464,7 @@ func TestEmptyPagesRender(t *testing.T) {
 	t.Parallel()
 	c := newClient(t)
 	for _, p := range []string{"/", "/command-centre", "/journal", "/journal/new", "/thinking", "/thinking/new", "/goals", "/goals/new", "/tasks", "/habits", "/chronicle",
-		"/chronicle/year/2026", "/chronicle/day/2026-12-30", "/chronicle/events/new", "/library", "/library/new", "/learning", "/learning/new", "/trash", "/search", "/settings"} {
+		"/chronicle/year/2026", "/chronicle/day/2026-12-30", "/chronicle/events/new", "/library", "/library/new", "/learning", "/learning/new", "/engineering/backend", "/engineering/infrastructure", "/engineering/agentic", "/trash", "/search", "/settings"} {
 		body := c.get(p, 200)
 		if !strings.HasSuffix(strings.TrimSpace(body), "</html>") {
 			t.Errorf("%s did not finish rendering", p)
@@ -473,4 +473,35 @@ func TestEmptyPagesRender(t *testing.T) {
 			t.Errorf("%s has an inline style the content security policy would block", p)
 		}
 	}
+}
+
+func TestEngineeringAreasKeepTheirOwnPaths(t *testing.T) {
+	t.Parallel()
+	c := newClient(t)
+	c.get("/engineering/frontend", 404)
+	has(t, c.get("/learning/new?area=infrastructure", 200), `value="infrastructure" selected`)
+	c.post("/learning", url.Values{"title": {"x"}, "area": {"frontend"}}, 422)
+
+	path, _ := c.post("/learning", url.Values{"title": {"Kubernetes"}, "area": {"infrastructure"}}, 200)
+	back, page := c.post(path+"/topics", url.Values{"title": {"Scheduling"}, "area": {"infrastructure"}}, 200)
+	if back != "/engineering/infrastructure" {
+		t.Errorf("adding a topic led to %s", back)
+	}
+	has(t, page, "Kubernetes", "Scheduling", "0 of 1 topic you can build")
+	hasNot(t, c.get("/engineering/backend", 200), "Kubernetes")
+	has(t, c.get("/learning", 200), "Kubernetes")
+
+	topic := "/topics/" + find(t, page, `href="/topics/([0-9a-f-]+)"`)
+	today := time.Now().UTC().Format("2006-01-02")
+	c.post(topic+"/sessions", url.Values{"day": {today}, "minutes": {"90"}, "activity": {"build"}}, 200)
+	c.post(topic+"/levels", url.Values{"level": {"4"}, "day": {today}, "evidence": {"Wrote a small scheduler"}}, 200)
+	has(t, c.get("/engineering/infrastructure", 200), "Wrote a small scheduler", "1 h 30 min studied", "1 of 1 topic you can build")
+
+	version := find(t, c.get(path+"/edit", 200), `name="version" value="([0-9]+)"`)
+	c.post(path, url.Values{"title": {"Kubernetes"}, "status": {"active"}, "area": {"agentic"}, "version": {version}}, 200)
+	hasNot(t, c.get("/engineering/infrastructure", 200), "Kubernetes")
+	has(t, c.get("/engineering/agentic", 200), "Kubernetes", "Wrote a small scheduler")
+
+	c.post("/entities/"+strings.TrimPrefix(path, "/learning/")+"/trash", nil, 200)
+	hasNot(t, c.get("/engineering/agentic", 200), "Kubernetes", "Wrote a small scheduler")
 }

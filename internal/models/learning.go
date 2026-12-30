@@ -33,6 +33,7 @@ type PathInput struct {
 	Title      string
 	Objectives string
 	Status     string
+	Area       string
 	Tags       []string
 	Version    int32
 }
@@ -43,6 +44,7 @@ func (in *PathInput) prepare() (EntityDraft, error) {
 	v := fault.Invalid{}
 	d.Check(v, true)
 	v.Add(!slices.Contains(PathStatuses, in.Status), "status", "Choose a status.")
+	v.Add(in.Area != "" && !slices.Contains(EngineeringAreas, in.Area), "area", "Choose an area from the list.")
 	return d, v.Err()
 }
 
@@ -56,7 +58,7 @@ func (s *LearningModel) CreatePath(ctx context.Context, userID uuid.UUID, in Pat
 		if err := CreateEntity(ctx, q, userID, d); err != nil {
 			return err
 		}
-		return q.InsertPath(ctx, db.InsertPathParams{ID: in.ID, Objectives: in.Objectives})
+		return q.InsertPath(ctx, db.InsertPathParams{ID: in.ID, Objectives: in.Objectives, Area: in.Area})
 	})
 }
 
@@ -69,7 +71,7 @@ func (s *LearningModel) UpdatePath(ctx context.Context, userID uuid.UUID, in Pat
 		if _, err := UpdateEntity(ctx, q, userID, d, in.Version); err != nil {
 			return err
 		}
-		return q.UpdatePath(ctx, db.UpdatePathParams{ID: in.ID, Objectives: in.Objectives, Status: in.Status})
+		return q.UpdatePath(ctx, db.UpdatePathParams{ID: in.ID, Objectives: in.Objectives, Status: in.Status, Area: in.Area})
 	})
 }
 
