@@ -1,8 +1,8 @@
 SQLC  := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0
 TEMPL := go run github.com/a-h/templ/cmd/templ@v0.3.1118
-ENV   := set -a; [ ! -f .env ] || . ./.env; set +a;
+LINT  := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
-.PHONY: local db run migrate generate css test check
+.PHONY: local db run migrate generate css test lint check
 
 LOCAL := APP_ENV=development PORT=3000 DATABASE_URL=postgres://arete:arete@127.0.0.1:5433/arete DATABASE_URL_UNPOOLED=
 
@@ -12,17 +12,19 @@ local: db
 db:
 	docker compose up -d --wait
 migrate:
-	$(ENV) go run ./cmd/migrate
+	go run ./cmd/migrate
 run:
-	$(ENV) go run ./cmd/server
+	go run ./cmd/server
 generate:
 	$(SQLC) generate
-	$(TEMPL) fmt internal/web/views
+	$(TEMPL) fmt internal/templates
 	$(TEMPL) generate
 css:
 	cd web && npm ci && npm run vendor && npm run css
 test:
 	go test -race ./...
+lint:
+	$(LINT) run
 check:
 	$(MAKE) generate css
 	git diff --exit-code

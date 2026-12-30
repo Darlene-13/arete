@@ -1,0 +1,235 @@
+package templates
+
+import (
+	"github.com/Darlene-13/arete/internal/models"
+	"time"
+
+	"github.com/Darlene-13/arete/internal/postgres/db"
+)
+
+type HomeData struct {
+	Page      Page
+	Today     time.Time
+	Year      map[time.Time]models.Activity
+	Tasks     []Task
+	Habits    []models.Habit
+	Events    []db.ListEventsRow
+	Deadlines []db.ListDeadlinesRow
+	Goals     []db.ListGoalsRow
+	Reading   []db.ListBooksRow
+	Paths     []db.ListPathsRow
+	Reviews   []db.ListTopicsDueForReviewRow
+	Written   []db.ListJournalEntriesRow
+	Recent    []db.ListJournalEntriesRow
+}
+
+templ Home(d HomeData) {
+	if d.Page.User.DisplayName == "" {
+		<p class="notice">Start by <a href="/settings">setting your name and timezone</a>, so each day begins and ends when yours does.</p>
+	}
+	<header class="masthead">
+		<p class="masthead-day" aria-hidden="true">{ d.Today.Format("2") }</p>
+		<div class="masthead-text">
+			<p class="masthead-date">{ d.Today.Format("Monday") }<span class="sr-only">{ d.Today.Format(" 2") }</span> <br/>{ d.Today.Format("January 2006") }</p>
+			<h1 class="masthead-greeting">{ Greeting(d.Page.User) }.</h1>
+			if len(d.Written) == 0 {
+				<p>You haven’t written today. <a href="/journal/new?type=daily">Open today’s page</a></p>
+			} else {
+				<p>You’ve written today: <a href={ templ.SafeURL("/journal/" + d.Written[0].ID.String()) }>{ entryTitle(d.Written[0].Title, d.Written[0].Day) }</a></p>
+			}
+		</div>
+	</header>
+	@yearLine(d.Today, d.Year)
+	<div class="front">
+		<div class="front-main">
+			<section class="panel" aria-labelledby="today-title">
+				<div class="panel-head">
+					<h2 class="h2" id="today-title">Today</h2>
+					<a class="meta" href="/tasks">All tasks</a>
+				</div>
+				if len(d.Tasks) == 0 {
+					<p class="empty">Nothing chosen for today. Add the one or two things that matter.</p>
+				} else {
+					<ul class="rows">
+						for _, t := range d.Tasks {
+							@TaskItem(t, d.Today)
+						}
+					</ul>
+				}
+				<form class="inline-form" method="post" action="/tasks">
+					<input type="hidden" name="today" value="1"/>
+					<label class="grow">
+						<span class="sr-only">Something to do today</span>
+						<input class="input" name="title" required maxlength="300" placeholder="Something to do today" autocomplete="off"/>
+					</label>
+					<button class="btn" type="submit">Add</button>
+				</form>
+			</section>
+			if len(d.Habits) > 0 {
+				<section class="panel" aria-labelledby="habits-title">
+					<div class="panel-head">
+						<h2 class="h3" id="habits-title">Habits</h2>
+						<a class="meta" href="/habits">History</a>
+					</div>
+					<ul class="habit-line">
+						for _, h := range d.Habits {
+							<li>
+								<form method="post" action={ templ.SafeURL("/habits/" + h.ID.String() + "/mark") } hx-post={ "/habits/" + h.ID.String() + "/mark" } hx-trigger="change" hx-swap="none">
+									<input type="hidden" name="day" value={ iso(d.Today) }/>
+									<label class="habit-pill">
+										<input type="checkbox" name="done" value="1" checked?={ h.Marked[d.Today] }/>
+										<span>{ h.Name }</span>
+									</label>
+									<noscript><button class="btn-tiny" type="submit">Save</button></noscript>
+								</form>
+							</li>
+						}
+					</ul>
+				</section>
+			}
+		</div>
+		<div class="front-side">
+			<section class="panel" aria-labelledby="capture-title">
+				<h2 class="h3" id="capture-title">Quick capture</h2>
+				@CaptureForm("")
+			</section>
+			<section class="panel" aria-labelledby="ahead-title">
+				<div class="panel-head">
+					<h2 class="h3" id="ahead-title">Next two weeks</h2>
+					<a class="meta" href={ templ.SafeURL("/chronicle/events/new?day=" + iso(d.Today)) }>Add event</a>
+				</div>
+				if len(d.Events)+len(d.Deadlines)+len(d.Reviews) == 0 {
+					<p class="empty">No events or deadlines in the next fourteen days.</p>
+				}
+				<ul class="rows">
+					for _, r := range d.Reviews {
+						<li class="row">
+							<a href={ templ.SafeURL("/topics/" + r.ID.String()) }>Review { r.Title }</a>
+							<span class="meta">{ r.PathTitle }</span>
+						</li>
+					}
+					for _, e := range d.Events {
+						<li class="row">
+							<a href={ templ.SafeURL("/chronicle/events/" + e.ID.String()) }>{ e.Title }</a>
+							<span class="meta">{ capitalised(relDay(e.Day, d.Today)) } { eventClock(e.StartsAt) }</span>
+						</li>
+					}
+					for _, x := range d.Deadlines {
+						<li class="row">
+							if x.Source == "task" {
+								<a href={ templ.SafeURL("/tasks/" + x.Ref.String() + "/edit") }>{ x.Title }</a>
+							} else {
+								<a href={ templ.SafeURL("/goals/" + x.Ref.String()) }>{ x.Title }</a>
+							}
+							<span class="meta">{ label(x.Source) } due { relDay(x.DueDay, d.Today) }</span>
+						</li>
+					}
+				</ul>
+			</section>
+		</div>
+	</div>
+	<div class="columns">
+		<section class="panel" aria-labelledby="goals-title">
+			<h2 class="h3" id="goals-title"><a href="/goals">Active goals</a></h2>
+			if len(d.Goals) == 0 {
+				<p class="empty">No active goals. <a href="/goals/new">Set one</a></p>
+			}
+			<ul class="rows">
+				for _, g := range d.Goals {
+					<li class="row">
+						<a href={ templ.SafeURL("/goals/" + g.ID.String()) }>{ g.Title }</a>
+						if g.Milestones > 0 {
+							<span class="meta">{ num(int(g.MilestonesReached)) } of { plural(g.Milestones, "milestone", "milestones") }</span>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+		<section class="panel" aria-labelledby="reading-title">
+			<h2 class="h3" id="reading-title"><a href="/library">Reading</a></h2>
+			if len(d.Reading) == 0 {
+				<p class="empty">No book open right now. <a href="/library">Choose one</a></p>
+			}
+			<ul class="rows">
+				for _, b := range d.Reading {
+					<li class="row row-tall">
+						<a href={ templ.SafeURL("/library/" + b.ID.String()) }>{ b.Title }</a>
+						@bookProgress(b.CurrentPage, b.PageCount, b.Title)
+					</li>
+				}
+			</ul>
+		</section>
+		<section class="panel" aria-labelledby="learning-title">
+			<h2 class="h3" id="learning-title"><a href="/learning">Learning</a></h2>
+			if len(d.Paths) == 0 {
+				<p class="empty">No active learning path. <a href="/learning/new">Begin one</a></p>
+			}
+			<ul class="rows">
+				for _, p := range d.Paths {
+					<li class="row">
+						<a href={ templ.SafeURL("/learning/" + p.ID.String()) }>{ p.Title }</a>
+						<span class="meta">{ duration(p.Minutes) } studied</span>
+					</li>
+				}
+			</ul>
+		</section>
+	</div>
+	if len(d.Recent) > 0 {
+		<section class="panel" aria-labelledby="recent-title">
+			<h2 class="h3" id="recent-title"><a href="/journal">Recent pages</a></h2>
+			<div class="columns recent">
+				for _, e := range d.Recent {
+					@journalCard(e)
+				}
+			</div>
+		</section>
+	}
+}
+
+templ yearLine(today time.Time, activity map[time.Time]models.Activity) {
+	<a class="year-line" href={ templ.SafeURL("/chronicle/year/" + yearOf(today)) }>
+		<svg viewBox={ "0 0 " + num(yearDays(today)*4) + " 56" } preserveAspectRatio="none" aria-hidden="true">
+			for _, t := range yearTicks(today, activity) {
+				<rect x={ num(t.X) } y={ num(t.Y) } width="2" height={ num(t.H) } class={ t.Class }></rect>
+			}
+		</svg>
+		<span class="year-months" aria-hidden="true">
+			for _, m := range months3 {
+				<span>{ m }</span>
+			}
+		</span>
+		<span class="meta">Day { num(today.YearDay()) } of { num(yearDays(today)) }. You’ve recorded something on { plural(daysRecorded(activity), "day", "days") } this year.</span>
+	</a>
+}
+
+templ CaptureForm(saved string) {
+	<form class="stack-tight" id="capture" method="post" action="/capture" hx-post="/capture" hx-target="this" hx-swap="outerHTML">
+		<label>
+			<span class="sr-only">A thought to keep</span>
+			<textarea class="input" name="body" rows="3" required placeholder="A thought, a question, a line worth keeping"></textarea>
+		</label>
+		<div class="between">
+			if saved != "" {
+				<p class="meta" role="status">Saved. <a href={ templ.SafeURL("/thinking/" + saved) }>Open it</a></p>
+			} else {
+				<p class="meta">Goes to the Thinker’s Room.</p>
+			}
+			<button class="btn-quiet" type="submit">Capture</button>
+		</div>
+	</form>
+}
+
+templ bookProgress(page int32, pages *int32, title string) {
+	if pages != nil {
+		<span class="progress">
+			<progress max="100" value={ num(percent(page, pages)) } aria-label={ "Progress through " + title }></progress>
+			if page > 0 {
+				<span class="meta">Page { num(int(page)) } of { deref(pages) }</span>
+			} else {
+				<span class="meta">{ deref(pages) } pages</span>
+			}
+		</span>
+	} else if page > 0 {
+		<span class="meta">Page { num(int(page)) }</span>
+	}
+}

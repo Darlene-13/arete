@@ -1,0 +1,199 @@
+package templates
+
+import (
+	"github.com/Darlene-13/arete/internal/models"
+	"time"
+
+	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/postgres/db"
+)
+
+templ BookList(books []db.ListBooksRow, categories []string, status, category string) {
+	@heading("Library", "") {
+		<a class="btn" href="/library/new">Add a book</a>
+	}
+	<form class="filters" method="get" action="/library">
+		<label>
+			<span class="sr-only">Reading status</span>
+			<select class="input" name="status">
+				<option value="">Every status</option>
+				for _, s := range models.BookStatuses {
+					<option value={ s } selected?={ s == status }>{ label(s) }</option>
+				}
+			</select>
+		</label>
+		<label>
+			<span class="sr-only">Category</span>
+			<select class="input" name="category">
+				<option value="">Every category</option>
+				for _, c := range categories {
+					<option value={ c } selected?={ c == category }>{ c }</option>
+				}
+			</select>
+		</label>
+		<button class="btn-quiet" type="submit">Show</button>
+	</form>
+	if len(books) == 0 {
+		if status != "" || category != "" {
+			<p class="empty">No books match. <a href="/library">Show every book</a></p>
+		} else {
+			<div class="blank">
+				<p class="blank-line">The shelves are empty.</p>
+				<p>Start with the book you’re reading now, or one that changed how you think.</p>
+			</div>
+		}
+	}
+	for _, s := range models.BookStatuses {
+		if shelf := onShelf(books, s); len(shelf) > 0 {
+			<section class="panel">
+				<h2 class="h3">{ label(s) } <span class="meta">{ num(len(shelf)) }</span></h2>
+				<ul class="shelf">
+					for _, b := range shelf {
+						<li>
+							<a class={ "cover", spine(b.ID) } href={ templ.SafeURL("/library/" + b.ID.String()) }>
+								<span class="cover-title">{ b.Title }</span>
+								<span class="cover-author">{ b.Author }</span>
+							</a>
+							if s == "reading" {
+								@bookProgress(b.CurrentPage, b.PageCount, b.Title)
+							} else if b.Rating != nil {
+								<span class="meta">{ deref(b.Rating) } out of 5</span>
+							}
+						</li>
+					}
+				</ul>
+			</section>
+		}
+	}
+}
+
+func onShelf(books []db.ListBooksRow, status string) (out []db.ListBooksRow) {
+	for _, b := range books {
+		if b.Status == status {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+type BookForm struct {
+	Action, Cancel, Tags, Alert string
+	In                          models.BookInput
+	Errors                      fault.Invalid
+}
+
+templ BookEditor(f BookForm) {
+	<form class="stack narrow" method="post" action={ templ.SafeURL(f.Action) }>
+		if f.In.Version == 0 {
+			<h1 class="h1">Add a book</h1>
+		} else {
+			<h1 class="h1">Edit book</h1>
+		}
+		@formAlert(f.Alert)
+		<input type="hidden" name="version" value={ num(int(f.In.Version)) }/>
+		@input(field{Name: "title", Label: "Title", Value: f.In.Title, Required: true}, f.Errors)
+		@input(field{Name: "author", Label: "Author", Value: f.In.Author}, f.Errors)
+		<div class="pair">
+			@input(field{Name: "category", Label: "Category", Value: f.In.Category, List: "categories", Hint: "Pick one or type your own."}, f.Errors)
+			@choose("status", "Status", f.In.Status, models.BookStatuses)
+		</div>
+		<datalist id="categories">
+			for _, c := range models.BookCategories {
+				<option value={ c }></option>
+			}
+		</datalist>
+		<div class="pair">
+			@input(field{Name: "pages", Label: "Pages", Type: "number", Value: deref(f.In.Pages), Min: "1"}, f.Errors)
+			@input(field{Name: "rating", Label: "Rating out of 5", Type: "number", Value: deref(f.In.Rating), Min: "1", Max: "5"}, f.Errors)
+		</div>
+		<div class="pair">
+			@input(field{Name: "started", Label: "Started", Type: "date", Value: isoPtr(f.In.Started)}, f.Errors)
+			@input(field{Name: "completed", Label: "Completed", Type: "date", Value: isoPtr(f.In.Completed)}, f.Errors)
+		</div>
+		@input(field{Name: "tags", Label: "Tags", Value: f.Tags, Hint: "Separate with commas.", Autocomplete: "off"}, f.Errors)
+		<div class="actions">
+			<button class="btn" type="submit">Save book</button>
+			<a class="btn-quiet" href={ templ.SafeURL(f.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}
+
+type BookReadData struct {
+	Book     models.Book
+	Today    time.Time
+	Tags     []string
+	Sessions []db.ReadingSession
+	Notes    []db.ListNotesLinkedToRow
+	Linked   []db.ListLinkedRow
+}
+
+templ BookRead(d BookReadData) {
+	<header class="book-head">
+		<div class={ "cover cover-large", spine(d.Book.ID) } aria-hidden="true">
+			<span class="cover-title">{ d.Book.Title }</span>
+			<span class="cover-author">{ d.Book.Author }</span>
+		</div>
+		<div>
+			<h1 class="h1">{ d.Book.Title }</h1>
+			if d.Book.Author != "" {
+				<p class="intro">{ d.Book.Author }</p>
+			}
+			<p class="meta">
+				<span>{ label(d.Book.Status) }</span>
+				<span>{ d.Book.Category }</span>
+				if d.Book.Rating != nil {
+					<span>Rated { deref(d.Book.Rating) } out of 5</span>
+				}
+			</p>
+			<p class="meta">
+				if d.Book.StartedDay != nil {
+					<span>Started { shortDay(*d.Book.StartedDay) }</span>
+				}
+				if d.Book.CompletedDay != nil {
+					<span>Finished { shortDay(*d.Book.CompletedDay) }</span>
+				}
+			</p>
+			@bookProgress(d.Book.CurrentPage, d.Book.PageCount, d.Book.Title)
+			@tagLine(d.Tags)
+			<div class="actions">
+				<a class="btn-quiet" href={ templ.SafeURL("/library/" + d.Book.ID.String() + "/edit") }>Edit book</a>
+				@trashButton(d.Book.ID, "book")
+			</div>
+		</div>
+	</header>
+	<div class="halves">
+		<section class="panel" aria-labelledby="notes-title">
+			<div class="panel-head">
+				<h2 class="h3" id="notes-title">Passages, lessons and notes</h2>
+			</div>
+			<p class="actions">
+				<a class="btn-quiet" href={ templ.SafeURL("/thinking/new?type=passage&about=" + d.Book.ID.String()) }>Add passage</a>
+				<a class="btn-quiet" href={ templ.SafeURL("/thinking/new?type=lesson&about=" + d.Book.ID.String()) }>Add lesson</a>
+				<a class="btn-quiet" href={ templ.SafeURL("/thinking/new?type=observation&about=" + d.Book.ID.String()) }>Add note</a>
+			</p>
+			if len(d.Notes) == 0 {
+				<p class="empty">Keep the lines you’d want to find again.</p>
+			}
+			@noteCards(d.Notes)
+		</section>
+		<section class="panel" aria-labelledby="sessions-title">
+			<h2 class="h3" id="sessions-title">Reading sessions</h2>
+			<form class="inline-form wrap" method="post" action={ templ.SafeURL("/library/" + d.Book.ID.String() + "/sessions") }>
+				<label class="field"><span>Date</span><input class="input" type="date" name="day" value={ iso(d.Today) } max={ iso(d.Today) } required/></label>
+				<label class="field"><span>Page reached</span><input class="input input-short" type="number" name="page" min="0"/></label>
+				<label class="field"><span>Minutes</span><input class="input input-short" type="number" name="minutes" min="1" max="1440"/></label>
+				<button class="btn-quiet" type="submit">Log session</button>
+			</form>
+			<ul class="rows">
+				for _, s := range d.Sessions {
+					<li class="row">
+						<a href={ templ.SafeURL(dayHref(s.Day)) }>{ shortDay(s.Day) }</a>
+						<span class="meta">{ sessionText(s.EndPage, s.Minutes) }</span>
+						@removeButton("/reading-sessions/"+s.ID.String()+"/delete", "this session")
+					</li>
+				}
+			</ul>
+		</section>
+	</div>
+	@Connections(d.Book.ID, d.Linked)
+}

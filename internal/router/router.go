@@ -1,0 +1,173 @@
+package router
+
+import (
+	"io/fs"
+	"log/slog"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Darlene-13/arete/internal/config"
+	"github.com/Darlene-13/arete/internal/handlers"
+	"github.com/Darlene-13/arete/internal/middleware"
+	"github.com/Darlene-13/arete/internal/postgres"
+)
+
+func New(cfg config.Config, log *slog.Logger, store *postgres.Store, public fs.FS) http.Handler {
+	h := handlers.New(cfg, log, store)
+
+	gin.SetMode(gin.ReleaseMode)
+	app := gin.New()
+	app.HandleMethodNotAllowed = true
+	app.Use(middleware.Observe(log, h.PanicHandler), middleware.SecurityHeaders(cfg.Development))
+	app.NoRoute(h.PublicHandler(public))
+	app.NoMethod(h.MethodNotAllowedHandler)
+	app.GET("/healthz", h.PingHandler)
+
+	Begin(app.Group("/", middleware.LoadOwner(h.Owner, h.Fail)), h)
+
+	return middleware.SameOrigin(middleware.LimitBody(app))
+}
+
+func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
+	r.GET("/", h.Handle(h.HomeHandler))
+
+	journal := r.Group("/journal")
+	{
+		journal.GET("", h.Handle(h.JournalListHandler))
+		journal.GET("/new", h.Handle(h.JournalNewHandler))
+		journal.GET("/export", h.Handle(h.JournalExportHandler))
+		journal.GET("/:id", h.Handle(h.JournalReadHandler))
+		journal.GET("/:id/edit", h.Handle(h.JournalEditHandler))
+		journal.POST("/:id", h.Handle(h.JournalSaveHandler))
+		journal.GET("/:id/markdown", h.Handle(h.JournalMarkdownHandler))
+		journal.GET("/:id/history", h.Handle(h.JournalHistoryHandler))
+		journal.GET("/:id/history/:revision", h.Handle(h.JournalRevisionHandler))
+		journal.POST("/:id/history/:revision", h.Handle(h.JournalRestoreHandler))
+	}
+
+	thinking := r.Group("/thinking")
+	{
+		thinking.GET("", h.Handle(h.NoteListHandler))
+		thinking.GET("/new", h.Handle(h.NoteNewHandler))
+		thinking.POST("", h.Handle(h.NoteCreateHandler))
+		thinking.GET("/:id", h.Handle(h.NoteReadHandler))
+		thinking.GET("/:id/edit", h.Handle(h.NoteEditHandler))
+		thinking.POST("/:id", h.Handle(h.NoteUpdateHandler))
+	}
+
+	r.POST("/capture", h.Handle(h.CaptureHandler))
+
+	goals := r.Group("/goals")
+	{
+		goals.GET("", h.Handle(h.GoalListHandler))
+		goals.GET("/new", h.Handle(h.GoalNewHandler))
+		goals.POST("", h.Handle(h.GoalCreateHandler))
+		goals.GET("/:id", h.Handle(h.GoalReadHandler))
+		goals.GET("/:id/edit", h.Handle(h.GoalEditHandler))
+		goals.POST("/:id", h.Handle(h.GoalUpdateHandler))
+		goals.POST("/:id/milestones", h.Handle(h.MilestoneAddHandler))
+	}
+
+	milestones := r.Group("/milestones")
+	{
+		milestones.POST("/:id/toggle", h.Handle(h.MilestoneToggleHandler))
+		milestones.POST("/:id/delete", h.Handle(h.MilestoneDeleteHandler))
+	}
+
+	tasks := r.Group("/tasks")
+	{
+		tasks.GET("", h.Handle(h.TaskListHandler))
+		tasks.POST("", h.Handle(h.TaskAddHandler))
+		tasks.GET("/:id/edit", h.Handle(h.TaskEditHandler))
+		tasks.POST("/:id", h.Handle(h.TaskUpdateHandler))
+		tasks.POST("/:id/done", h.Handle(h.TaskDoneHandler))
+		tasks.POST("/:id/today", h.Handle(h.TaskTodayHandler))
+		tasks.POST("/:id/delete", h.Handle(h.TaskDeleteHandler))
+	}
+
+	habits := r.Group("/habits")
+	{
+		habits.GET("", h.Handle(h.HabitListHandler))
+		habits.POST("", h.Handle(h.HabitAddHandler))
+		habits.POST("/:id", h.Handle(h.HabitRenameHandler))
+		habits.POST("/:id/mark", h.Handle(h.HabitMarkHandler))
+		habits.POST("/:id/archive", h.Handle(h.HabitArchiveHandler))
+		habits.POST("/:id/delete", h.Handle(h.HabitDeleteHandler))
+	}
+
+	chronicle := r.Group("/chronicle")
+	{
+		chronicle.GET("", h.Handle(h.ChronicleMonthHandler))
+		chronicle.GET("/year/:year", h.Handle(h.ChronicleYearHandler))
+		chronicle.GET("/day/:day", h.Handle(h.ChronicleDayHandler))
+		chronicle.POST("/day/:day/ratings", h.Handle(h.ChronicleRateHandler))
+		chronicle.GET("/events/new", h.Handle(h.EventNewHandler))
+		chronicle.POST("/events", h.Handle(h.EventCreateHandler))
+		chronicle.GET("/events/:id", h.Handle(h.EventEditHandler))
+		chronicle.POST("/events/:id", h.Handle(h.EventUpdateHandler))
+	}
+
+	library := r.Group("/library")
+	{
+		library.GET("", h.Handle(h.BookListHandler))
+		library.GET("/new", h.Handle(h.BookNewHandler))
+		library.POST("", h.Handle(h.BookCreateHandler))
+		library.GET("/:id", h.Handle(h.BookReadHandler))
+		library.GET("/:id/edit", h.Handle(h.BookEditHandler))
+		library.POST("/:id", h.Handle(h.BookUpdateHandler))
+		library.POST("/:id/sessions", h.Handle(h.BookSessionHandler))
+	}
+
+	r.POST("/reading-sessions/:id/delete", h.Handle(h.BookSessionDeleteHandler))
+
+	learning := r.Group("/learning")
+	{
+		learning.GET("", h.Handle(h.PathListHandler))
+		learning.GET("/new", h.Handle(h.PathNewHandler))
+		learning.POST("", h.Handle(h.PathCreateHandler))
+		learning.GET("/:id", h.Handle(h.PathReadHandler))
+		learning.GET("/:id/edit", h.Handle(h.PathEditHandler))
+		learning.POST("/:id", h.Handle(h.PathUpdateHandler))
+		learning.POST("/:id/topics", h.Handle(h.TopicAddHandler))
+		learning.POST("/:id/resources", h.Handle(h.ResourceAddHandler))
+	}
+
+	resources := r.Group("/resources")
+	{
+		resources.POST("/:id/toggle", h.Handle(h.ResourceToggleHandler))
+		resources.POST("/:id/delete", h.Handle(h.ResourceDeleteHandler))
+	}
+
+	topics := r.Group("/topics")
+	{
+		topics.GET("/:id", h.Handle(h.TopicReadHandler))
+		topics.POST("/:id", h.Handle(h.TopicRenameHandler))
+		topics.POST("/:id/levels", h.Handle(h.TopicLevelHandler))
+		topics.POST("/:id/sessions", h.Handle(h.TopicStudyHandler))
+		topics.POST("/:id/review", h.Handle(h.TopicReviewHandler))
+	}
+
+	r.POST("/topic-levels/:id/delete", h.Handle(h.TopicLevelDeleteHandler))
+	r.POST("/study-sessions/:id/delete", h.Handle(h.StudyDeleteHandler))
+
+	entities := r.Group("/entities")
+	{
+		entities.GET("/:id/links", h.Handle(h.LinkSearchHandler))
+		entities.POST("/:id/links", h.Handle(h.LinkAddHandler))
+		entities.POST("/:id/links/:other/delete", h.Handle(h.LinkDeleteHandler))
+		entities.POST("/:id/trash", h.Handle(h.TrashHandler))
+		entities.POST("/:id/restore", h.Handle(h.RestoreHandler))
+		entities.POST("/:id/destroy", h.Handle(h.DestroyHandler))
+	}
+
+	r.GET("/trash", h.Handle(h.TrashListHandler))
+	r.GET("/search", h.Handle(h.SearchHandler))
+
+	settings := r.Group("/settings")
+	{
+		settings.GET("", h.Handle(h.SettingsHandler))
+		settings.POST("/profile", h.Handle(h.SettingsProfileHandler))
+		settings.GET("/export", h.Handle(h.SettingsExportHandler))
+	}
+}

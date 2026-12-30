@@ -7,8 +7,8 @@ import (
 )
 
 var (
-	NotFound = errors.New("not found")
-	Conflict = errors.New("changed elsewhere since it was opened")
+	ErrNotFound = errors.New("not found")
+	ErrConflict = errors.New("changed elsewhere since it was opened")
 )
 
 type Invalid map[string]string
@@ -41,7 +41,7 @@ func (i Invalid) Err() error {
 
 func Affected(n int64, err error) error {
 	if err == nil && n == 0 {
-		return NotFound
+		return ErrNotFound
 	}
 	return err
 }

@@ -15,9 +15,14 @@ import (
 
 	"github.com/Darlene-13/arete"
 	"github.com/Darlene-13/arete/internal/config"
-	"github.com/Darlene-13/arete/internal/database"
-	"github.com/Darlene-13/arete/internal/web"
+	"github.com/Darlene-13/arete/internal/env"
+	"github.com/Darlene-13/arete/internal/postgres"
+	"github.com/Darlene-13/arete/internal/router"
 )
+
+func init() {
+	env.Load()
+}
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -32,7 +37,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	store, err := database.Open(cfg.DatabaseURL)
+	store, err := postgres.Open(cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
@@ -47,7 +52,7 @@ func run(log *slog.Logger) error {
 	}
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(host, cfg.Port),
-		Handler:           web.New(cfg, log, store, public),
+		Handler:           router.New(cfg, log, store, public),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      2 * time.Minute,

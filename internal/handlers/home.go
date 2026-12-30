@@ -1,0 +1,70 @@
+package handlers
+
+import (
+	"context"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Darlene-13/arete/internal/civil"
+	"github.com/Darlene-13/arete/internal/middleware"
+	"github.com/Darlene-13/arete/internal/models"
+	"github.com/Darlene-13/arete/internal/postgres/db"
+	"github.com/Darlene-13/arete/internal/templates"
+)
+
+func (h *Handlers) HomeHandler(c *gin.Context) error {
+	ctx, u := c.Request.Context(), middleware.Owner(c)
+	today := u.Today()
+	d := templates.HomeData{Page: templates.Page{User: u}, Today: today}
+	active, reading := "active", "reading"
+	tomorrow := today.AddDate(0, 0, 1)
+	err := all(
+		func() (err error) {
+			d.Year, err = h.chronicle.Activity(ctx, u.ID, civil.Date(today.Year(), 1, 1), civil.Date(today.Year()+1, 1, 1))
+			return err
+		},
+		func() error {
+			rows, err := h.goals.TodayTasks(ctx, u)
+			for _, r := range rows {
+				d.Tasks = append(d.Tasks, templates.Task(r))
+			}
+			return err
+		},
+		func() error {
+			habits, err := h.goals.Habits(ctx, u.ID, today, today)
+			for _, h := range habits {
+				if h.ArchivedAt == nil {
+					d.Habits = append(d.Habits, h)
+				}
+			}
+			return err
+		},
+		func() (err error) {
+			d.Events, err = h.chronicle.Events(ctx, u.ID, today, today.AddDate(0, 0, 15))
+			return err
+		},
+		func() (err error) { d.Deadlines, err = h.goals.Deadlines(ctx, u, 14); return err },
+		func() (err error) { d.Goals, err = h.goals.List(ctx, u.ID, &active); return err },
+		func() (err error) { d.Reading, err = h.library.List(ctx, u.ID, &reading, nil); return err },
+		func() (err error) { d.Paths, err = h.learning.Paths(ctx, u.ID, &active); return err },
+		func() (err error) { d.Reviews, err = h.learning.DueForReview(ctx, u); return err },
+		func() (err error) {
+			d.Written, _, err = h.journal.List(ctx, u.ID, models.JournalFilter{From: &today, To: &tomorrow})
+			return err
+		},
+		func() (err error) {
+			d.Recent, _, err = h.journal.List(ctx, u.ID, models.JournalFilter{To: &tomorrow})
+			d.Recent = d.Recent[:min(3, len(d.Recent))]
+			return err
+		},
+	)
+	if err != nil {
+		return err
+	}
+	return h.show(c, "Command Centre", "home", templates.Home(d))
+}
+
+func (h *Handlers) activeGoals(ctx context.Context, c *gin.Context) ([]db.ListGoalsRow, error) {
+	active := "active"
+	return h.goals.List(ctx, middleware.Owner(c).ID, &active)
+}

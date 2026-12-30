@@ -6,9 +6,13 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Darlene-13/arete"
-	"github.com/Darlene-13/arete/internal/database"
+	"github.com/Darlene-13/arete/internal/env"
+	"github.com/Darlene-13/arete/internal/migrations"
 )
+
+func init() {
+	env.Load()
+}
 
 func main() {
 	deploy := flag.Bool("deploy", false, "run as part of a deployment build")
@@ -21,18 +25,18 @@ func main() {
 }
 
 func run(deploy bool, force int) error {
-	if env := os.Getenv("VERCEL_ENV"); deploy && env != "" && env != "production" && os.Getenv("MIGRATE_PREVIEW") != "true" {
-		fmt.Printf("migrate: skipped for the %s environment\n", env)
+	if target := env.Get("VERCEL_ENV"); deploy && target != "" && target != "production" && env.Get("MIGRATE_PREVIEW") != "true" {
+		fmt.Printf("migrate: skipped for the %s environment\n", target)
 		return nil
 	}
-	url, err := database.DirectURL(os.Getenv)
+	url, err := migrations.DirectURL(env.Get)
 	if err != nil {
 		return err
 	}
 	if force > -2 {
-		return database.Force(url, arete.Migrations, force)
+		return migrations.Force(url, migrations.Files, force)
 	}
-	version, applied, err := database.Migrate(context.Background(), url, arete.Migrations)
+	version, applied, err := migrations.Migrate(context.Background(), url, migrations.Files)
 	if err != nil {
 		return err
 	}

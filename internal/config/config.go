@@ -2,8 +2,11 @@ package config
 
 import (
 	"errors"
-	"os"
+
+	"github.com/Darlene-13/arete/internal/env"
 )
+
+var defaultMode = "development"
 
 type Config struct {
 	Development bool
@@ -13,12 +16,9 @@ type Config struct {
 
 func Load() (Config, error) {
 	c := Config{
-		Development: os.Getenv("APP_ENV") == "development",
-		Port:        os.Getenv("PORT"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-	}
-	if c.Port == "" {
-		c.Port = "3000"
+		Development: env.GetOrDefault("APP_ENV", defaultMode) != "production",
+		Port:        env.GetOrDefault("PORT", "3000"),
+		DatabaseURL: env.Get("DATABASE_URL"),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is not set")
