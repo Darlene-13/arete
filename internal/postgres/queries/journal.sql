@@ -1,20 +1,21 @@
 -- name: InsertJournalEntry :exec
-INSERT INTO journal_entries (id, entry_type, day, body_md) VALUES ($1, $2, $3, $4);
+INSERT INTO journal_entries (id, entry_type, day, body_md, draft) VALUES ($1, $2, $3, $4, $5);
 
 -- name: UpdateJournalEntry :exec
-UPDATE journal_entries SET entry_type = $2, day = $3, body_md = $4 WHERE id = $1;
+UPDATE journal_entries SET entry_type = $2, day = $3, body_md = $4, draft = $5 WHERE id = $1;
 
 -- name: GetJournalEntry :one
-SELECT e.id, e.title, e.version, e.created_at, e.updated_at, j.entry_type, j.day, j.body_md
+SELECT e.id, e.title, e.version, e.created_at, e.updated_at, j.entry_type, j.day, j.body_md, j.draft
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.id = $1 AND e.user_id = $2 AND e.deleted_at IS NULL;
 
 -- name: ListJournalEntries :many
-SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt, e.updated_at
+SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt, e.updated_at, j.draft
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.user_id = sqlc.arg(user_id) AND e.deleted_at IS NULL
   AND (sqlc.narg(entry_type)::text IS NULL OR j.entry_type = sqlc.narg(entry_type))
   AND (j.entry_type <> 'stoic' OR NOT sqlc.arg(hide_stoic)::bool)
+  AND NOT (j.draft AND sqlc.arg(hide_drafts)::bool)
   AND (sqlc.narg(from_day)::date IS NULL OR j.day >= sqlc.narg(from_day))
   AND (sqlc.narg(to_day)::date IS NULL OR j.day < sqlc.narg(to_day))
   AND (sqlc.narg(q)::text IS NULL OR e.search @@ (websearch_to_tsquery('english', sqlc.narg(q)) || websearch_to_tsquery('simple', sqlc.narg(q))))
@@ -28,8 +29,13 @@ SELECT date_trunc('month', j.day)::date AS month, count(*) AS entries
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.entry_type <> 'stoic' GROUP BY 1 ORDER BY 1 DESC;
 
+-- name: ListJournalDrafts :many
+SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt, e.updated_at, j.draft
+FROM journal_entries j JOIN entities e ON e.id = j.id
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.draft ORDER BY e.updated_at DESC LIMIT 50;
+
 -- name: ListStoicEntries :many
-SELECT e.id, e.title, j.day, left(j.body_md, 280)::text AS excerpt
+SELECT e.id, e.title, j.day, j.draft, left(j.body_md, 280)::text AS excerpt
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.entry_type = 'stoic' ORDER BY j.day DESC, e.created_at;
 

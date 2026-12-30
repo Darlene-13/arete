@@ -16,6 +16,7 @@ import (
 	"github.com/Darlene-13/arete/internal/fault"
 	"github.com/Darlene-13/arete/internal/middleware"
 	"github.com/Darlene-13/arete/internal/models"
+	"github.com/Darlene-13/arete/internal/postgres/db"
 	"github.com/Darlene-13/arete/internal/templates"
 )
 
@@ -28,6 +29,7 @@ func (h *Handlers) JournalListHandler(c *gin.Context) error {
 		end := m.AddDate(0, 1, 0)
 		f.From, f.To = &m, &end
 	}
+	f.HideDrafts = f.Type == nil && f.Query == nil && f.Tag == nil && f.From == nil
 	rows, more, err := h.journal.List(ctx, u.ID, f)
 	if err != nil {
 		return err
@@ -35,6 +37,12 @@ func (h *Handlers) JournalListHandler(c *gin.Context) error {
 	months, err := h.journal.Months(ctx, u.ID)
 	if err != nil {
 		return err
+	}
+	var drafts []db.ListJournalEntriesRow
+	if f.HideDrafts && f.Page == 0 {
+		if drafts, err = h.journal.Drafts(ctx, u.ID); err != nil {
+			return err
+		}
 	}
 	q := url.Values{}
 	for _, k := range []string{"type", "q", "tag", "month"} {
@@ -46,7 +54,7 @@ func (h *Handlers) JournalListHandler(c *gin.Context) error {
 	if len(q) > 0 {
 		base += q.Encode() + "&"
 	}
-	return h.show(c, "Journal", "journal", templates.JournalList(templates.JournalListData{Page: f.Page, More: more, Entries: rows, Months: months,
+	return h.show(c, "Journal", "journal", templates.JournalList(templates.JournalListData{User: u, Page: f.Page, More: more, Entries: rows, Drafts: drafts, Months: months,
 		Type: c.Query("type"), Month: c.Query("month"), Query: c.Query("q"), Tag: c.Query("tag"), Base: base, Filtered: len(q) > 0}))
 }
 
@@ -59,7 +67,7 @@ func (h *Handlers) JournalNewHandler(c *gin.Context) error {
 	if !slices.Contains(models.JournalTypes, kind) {
 		kind = "free"
 	}
-	return h.show(c, "Write", journalNav(kind), templates.JournalEditor(templates.JournalForm{ID: uuid.NewV7().String(), Type: kind, Day: day}))
+	return h.show(c, "Write", journalNav(kind), templates.JournalEditor(templates.JournalForm{ID: uuid.NewV7().String(), Type: kind, Day: day, Draft: true}))
 }
 
 func (h *Handlers) JournalReadHandler(c *gin.Context) error {
@@ -107,7 +115,7 @@ func (h *Handlers) JournalEditHandler(c *gin.Context) error {
 		return err
 	}
 	return h.show(c, "Edit", journalNav(e.EntryType), templates.JournalEditor(templates.JournalForm{ID: id.String(), Title: e.Title, Type: e.EntryType, Day: e.Day,
-		Tags: strings.Join(tags, ", "), Body: e.BodyMd, Version: int(e.Version)}))
+		Tags: strings.Join(tags, ", "), Body: e.BodyMd, Version: int(e.Version), Draft: e.Draft}))
 }
 
 func (h *Handlers) JournalSaveHandler(c *gin.Context) error {
@@ -117,7 +125,7 @@ func (h *Handlers) JournalSaveHandler(c *gin.Context) error {
 	}
 	f := newForm(c)
 	in := models.JournalInput{ID: id, Title: strings.TrimSpace(f.text("title")), Type: f.text("type"), Day: f.mustDay("day"), Body: f.text("body"),
-		Tags: models.ParseTags(f.text("tags")), Version: f.version(), Overwrite: f.text("overwrite") == "1"}
+		Tags: models.ParseTags(f.text("tags")), Version: f.version(), Overwrite: f.text("overwrite") == "1", Draft: f.text("draft") == "1"}
 	var version int32
 	if err = f.bad.Err(); err == nil {
 		version, err = h.journal.Save(c.Request.Context(), middleware.Owner(c).ID, in)
@@ -134,7 +142,7 @@ func (h *Handlers) JournalSaveHandler(c *gin.Context) error {
 		return nil
 	}
 	var invalid fault.Invalid
-	form := templates.JournalForm{ID: id.String(), Title: in.Title, Type: in.Type, Day: in.Day, Tags: strings.Join(in.Tags, ", "), Body: in.Body, Version: int(in.Version)}
+	form := templates.JournalForm{ID: id.String(), Title: in.Title, Type: in.Type, Day: in.Day, Tags: strings.Join(in.Tags, ", "), Body: in.Body, Version: int(in.Version), Draft: in.Draft}
 	switch {
 	case errors.Is(err, fault.ErrConflict):
 		form.Version, form.Overwrite = int(version), true
@@ -148,6 +156,9 @@ func (h *Handlers) JournalSaveHandler(c *gin.Context) error {
 		return h.showStatus(c, http.StatusUnprocessableEntity, "Edit", journalNav(in.Type), templates.JournalEditor(form))
 	case err != nil:
 		return err
+	}
+	if in.Draft {
+		return h.goTo(c, form.Home(), "Draft saved.")
 	}
 	return h.goTo(c, "/journal/"+id.String(), "")
 }

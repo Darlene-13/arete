@@ -122,6 +122,7 @@ function startEditor(form) {
 
   async function send(keepalive, at) {
     const body = new URLSearchParams(new FormData(form));
+    body.set("draft", form.dataset.draft);
     if (overwrite) body.set("overwrite", "1");
     show("Saving…");
     let res, reply;
@@ -137,7 +138,7 @@ function startEditor(form) {
       version.value = reply.version;
       savedEdits = at;
       overwrite = false;
-      show(dirty() ? "Writing…" : `Saved at ${reply.saved}`);
+      show(dirty() ? "Writing…" : `Saved at ${reply.saved}${form.dataset.draft === "1" ? " as a draft" : ""}`);
       history.replaceState(null, "", `${form.dataset.read}/edit`);
       return true;
     }
@@ -167,10 +168,12 @@ function startEditor(form) {
     e.preventDefault();
     if (!form.reportValidity()) return;
     if (!dirty() && version.value === "0") { leaving = true; location.href = form.dataset.home; return; }
+    const draft = e.submitter?.value ?? "0";
+    if (form.dataset.draft !== draft) { form.dataset.draft = draft; edits++; }
     while (dirty() && !blocked) if (!(await save())) return;
     if (blocked) return;
     leaving = true;
-    location.href = form.dataset.read;
+    location.href = draft === "1" ? form.dataset.home : form.dataset.read;
   });
 
   addEventListener("keydown", (e) => {

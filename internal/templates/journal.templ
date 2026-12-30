@@ -8,9 +8,10 @@ import (
 )
 
 type JournalListData struct {
+	User                    models.Owner
 	Page                    int
 	More                    bool
-	Entries                 []db.ListJournalEntriesRow
+	Entries, Drafts         []db.ListJournalEntriesRow
 	Months                  []db.JournalMonthsRow
 	Type, Month, Query, Tag string
 	Base                    string
@@ -46,7 +47,13 @@ templ JournalList(d JournalListData) {
 		</label>
 		<button class="btn-quiet" type="submit">Show</button>
 	</form>
-	if len(d.Entries) == 0 {
+	if len(d.Drafts) > 0 {
+		<section class="panel mb-8">
+			<h2 class="h3">Drafts</h2>
+			@draftRows(d.Drafts, d.User)
+		</section>
+	}
+	if len(d.Entries) == 0 && len(d.Drafts) == 0 {
 		if d.Filtered {
 			<p class="empty">No entries match. <a href="/journal">Clear the filters</a></p>
 		} else {
@@ -69,12 +76,33 @@ templ JournalList(d JournalListData) {
 
 templ journalCard(e db.ListJournalEntriesRow) {
 	<article class="entry-card">
-		<p class="meta"><time datetime={ iso(e.Day) }>{ e.Day.Format("Mon 2 Jan 2006") }</time> <span>{ label(e.EntryType) }</span></p>
-		<h3 class="entry-title"><a href={ templ.SafeURL("/journal/" + e.ID.String()) }>{ entryTitle(e.Title, e.Day) }</a></h3>
+		<p class="meta">
+			<time datetime={ iso(e.Day) }>{ e.Day.Format("Mon 2 Jan 2006") }</time> <span>{ label(e.EntryType) }</span>
+			if e.Draft {
+				<span class="chip">Draft</span>
+			}
+		</p>
+		<h3 class="entry-title"><a href={ templ.SafeURL(EntryHref(e)) }>{ entryTitle(e.Title, e.Day) }</a></h3>
 		if e.Excerpt != "" {
 			<p class="entry-excerpt">{ excerpt(e.Excerpt, 180) }</p>
 		}
 	</article>
+}
+
+templ draftRows(drafts []db.ListJournalEntriesRow, u models.Owner) {
+	<ul class="rows">
+		for _, e := range drafts {
+			<li class="row">
+				<a href={ templ.SafeURL(EntryHref(e)) }>{ titleOr(e.Title, titleOr(excerpt(e.Excerpt, 60), "Untitled")) }</a>
+				<span class="meta">
+					if e.EntryType == models.JournalStoic {
+						<span>Daily Stoic</span>
+					}
+					<span>{ stamp(e.UpdatedAt, u) }</span>
+				</span>
+			</li>
+		}
+	</ul>
 }
 
 type JournalForm struct {
@@ -85,11 +113,12 @@ type JournalForm struct {
 	Tags, Body string
 	Version    int
 	Overwrite  bool
+	Draft      bool
 	Alert      string
 }
 
 templ JournalEditor(f JournalForm) {
-	<form class="editor" method="post" action={ templ.SafeURL("/journal/" + f.ID) } data-editor data-read={ "/journal/" + f.ID } data-home={ f.home() }>
+	<form class="editor" method="post" action={ templ.SafeURL("/journal/" + f.ID) } data-editor data-read={ "/journal/" + f.ID } data-home={ f.Home() } data-draft={ draftFlag(f.Draft) }>
 		<input type="hidden" name="version" value={ num(f.Version) }/>
 		if f.Overwrite {
 			<input type="hidden" name="overwrite" value="1"/>
@@ -98,11 +127,16 @@ templ JournalEditor(f JournalForm) {
 			<p class="meta" data-save-state role="status">
 				if f.Version == 0 {
 					Not saved yet
+				} else if f.Draft {
+					Draft
 				} else {
 					Saved
 				}
 			</p>
-			<button class="btn" type="submit">Done</button>
+			<div class="editor-buttons">
+				<button class="btn" type="submit" name="draft" value="0">Done</button>
+				<button class="btn-quiet" type="submit" name="draft" value="1">Save as draft</button>
+			</div>
 		</div>
 		@formAlert(f.Alert)
 		<div class="alert" data-conflict hidden>
@@ -149,6 +183,9 @@ templ JournalRead(p Page, e models.JournalEntry, tags []string, linked []db.List
 				} else {
 					<span>{ label(e.EntryType) }</span>
 				}
+				if e.Draft {
+					<span class="chip">Draft</span>
+				}
 			</p>
 			<h1 class="h1">{ entryTitle(e.Title, e.Day) }</h1>
 			@tagLine(tags)
@@ -160,7 +197,7 @@ templ JournalRead(p Page, e models.JournalEntry, tags []string, linked []db.List
 			@md(e.BodyMd)
 		</div>
 		<footer class="actions">
-			<a class="btn" href={ templ.SafeURL("/journal/" + e.ID.String() + "/edit") }>Edit</a>
+			<a class="btn" href={ templ.SafeURL("/journal/" + e.ID.String() + "/edit") }>{ editText(e.Draft) }</a>
 			<a class="btn-quiet" href={ templ.SafeURL("/journal/" + e.ID.String() + "/history") }>History</a>
 			<a class="btn-quiet" href={ templ.SafeURL("/journal/" + e.ID.String() + "/markdown") }>Download Markdown</a>
 			@trashButton(e.ID, "entry")

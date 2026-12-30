@@ -56,11 +56,11 @@ func (s *JournalModel) Stoic(ctx context.Context, userID uuid.UUID, year int, to
 	return out, err
 }
 
-func (s *JournalModel) StoicOn(ctx context.Context, userID uuid.UUID, day time.Time) (*uuid.UUID, error) {
+func (s *JournalModel) StoicOn(ctx context.Context, userID uuid.UUID, day time.Time) (*db.ListJournalEntriesRow, error) {
 	kind, next := JournalStoic, day.AddDate(0, 0, 1)
 	rows, err := s.store.ListJournalEntries(ctx, db.ListJournalEntriesParams{UserID: userID, EntryType: &kind, FromDay: &day, ToDay: &next, RowLimit: 1})
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	return &rows[0].ID, nil
+	return &rows[0], nil
 }

@@ -13,7 +13,7 @@ import (
 )
 
 const getJournalEntry = `-- name: GetJournalEntry :one
-SELECT e.id, e.title, e.version, e.created_at, e.updated_at, j.entry_type, j.day, j.body_md
+SELECT e.id, e.title, e.version, e.created_at, e.updated_at, j.entry_type, j.day, j.body_md, j.draft
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.id = $1 AND e.user_id = $2 AND e.deleted_at IS NULL
 `
@@ -32,6 +32,7 @@ type GetJournalEntryRow struct {
 	EntryType string
 	Day       time.Time
 	BodyMd    string
+	Draft     bool
 }
 
 func (q *Queries) GetJournalEntry(ctx context.Context, arg GetJournalEntryParams) (GetJournalEntryRow, error) {
@@ -46,6 +47,7 @@ func (q *Queries) GetJournalEntry(ctx context.Context, arg GetJournalEntryParams
 		&i.EntryType,
 		&i.Day,
 		&i.BodyMd,
+		&i.Draft,
 	)
 	return i, err
 }
@@ -117,7 +119,7 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Journ
 }
 
 const insertJournalEntry = `-- name: InsertJournalEntry :exec
-INSERT INTO journal_entries (id, entry_type, day, body_md) VALUES ($1, $2, $3, $4)
+INSERT INTO journal_entries (id, entry_type, day, body_md, draft) VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertJournalEntryParams struct {
@@ -125,6 +127,7 @@ type InsertJournalEntryParams struct {
 	EntryType string
 	Day       time.Time
 	BodyMd    string
+	Draft     bool
 }
 
 func (q *Queries) InsertJournalEntry(ctx context.Context, arg InsertJournalEntryParams) error {
@@ -133,6 +136,7 @@ func (q *Queries) InsertJournalEntry(ctx context.Context, arg InsertJournalEntry
 		arg.EntryType,
 		arg.Day,
 		arg.BodyMd,
+		arg.Draft,
 	)
 	return err
 }
@@ -226,31 +230,77 @@ func (q *Queries) LatestRevisionTime(ctx context.Context, entryID uuid.UUID) (bo
 	return due, err
 }
 
+const listJournalDrafts = `-- name: ListJournalDrafts :many
+SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt, e.updated_at, j.draft
+FROM journal_entries j JOIN entities e ON e.id = j.id
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.draft ORDER BY e.updated_at DESC LIMIT 50
+`
+
+type ListJournalDraftsRow struct {
+	ID        uuid.UUID
+	Title     string
+	EntryType string
+	Day       time.Time
+	Excerpt   string
+	UpdatedAt time.Time
+	Draft     bool
+}
+
+func (q *Queries) ListJournalDrafts(ctx context.Context, userID uuid.UUID) ([]ListJournalDraftsRow, error) {
+	rows, err := q.db.Query(ctx, listJournalDrafts, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListJournalDraftsRow{}
+	for rows.Next() {
+		var i ListJournalDraftsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.EntryType,
+			&i.Day,
+			&i.Excerpt,
+			&i.UpdatedAt,
+			&i.Draft,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJournalEntries = `-- name: ListJournalEntries :many
-SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt, e.updated_at
+SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt, e.updated_at, j.draft
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.user_id = $1 AND e.deleted_at IS NULL
   AND ($2::text IS NULL OR j.entry_type = $2)
   AND (j.entry_type <> 'stoic' OR NOT $3::bool)
-  AND ($4::date IS NULL OR j.day >= $4)
-  AND ($5::date IS NULL OR j.day < $5)
-  AND ($6::text IS NULL OR e.search @@ (websearch_to_tsquery('english', $6) || websearch_to_tsquery('simple', $6)))
-  AND ($7::text IS NULL OR EXISTS (SELECT 1 FROM entity_tags et JOIN tags t ON t.id = et.tag_id
-       WHERE et.entity_id = e.id AND lower(t.name) = lower($7)))
+  AND NOT (j.draft AND $4::bool)
+  AND ($5::date IS NULL OR j.day >= $5)
+  AND ($6::date IS NULL OR j.day < $6)
+  AND ($7::text IS NULL OR e.search @@ (websearch_to_tsquery('english', $7) || websearch_to_tsquery('simple', $7)))
+  AND ($8::text IS NULL OR EXISTS (SELECT 1 FROM entity_tags et JOIN tags t ON t.id = et.tag_id
+       WHERE et.entity_id = e.id AND lower(t.name) = lower($8)))
 ORDER BY j.day DESC, e.created_at DESC
-LIMIT $8 OFFSET $9
+LIMIT $9 OFFSET $10
 `
 
 type ListJournalEntriesParams struct {
-	UserID    uuid.UUID
-	EntryType *string
-	HideStoic bool
-	FromDay   *time.Time
-	ToDay     *time.Time
-	Q         *string
-	Tag       *string
-	RowLimit  int32
-	RowOffset int32
+	UserID     uuid.UUID
+	EntryType  *string
+	HideStoic  bool
+	HideDrafts bool
+	FromDay    *time.Time
+	ToDay      *time.Time
+	Q          *string
+	Tag        *string
+	RowLimit   int32
+	RowOffset  int32
 }
 
 type ListJournalEntriesRow struct {
@@ -260,6 +310,7 @@ type ListJournalEntriesRow struct {
 	Day       time.Time
 	Excerpt   string
 	UpdatedAt time.Time
+	Draft     bool
 }
 
 func (q *Queries) ListJournalEntries(ctx context.Context, arg ListJournalEntriesParams) ([]ListJournalEntriesRow, error) {
@@ -267,6 +318,7 @@ func (q *Queries) ListJournalEntries(ctx context.Context, arg ListJournalEntries
 		arg.UserID,
 		arg.EntryType,
 		arg.HideStoic,
+		arg.HideDrafts,
 		arg.FromDay,
 		arg.ToDay,
 		arg.Q,
@@ -288,6 +340,7 @@ func (q *Queries) ListJournalEntries(ctx context.Context, arg ListJournalEntries
 			&i.Day,
 			&i.Excerpt,
 			&i.UpdatedAt,
+			&i.Draft,
 		); err != nil {
 			return nil, err
 		}
@@ -450,7 +503,7 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 }
 
 const listStoicEntries = `-- name: ListStoicEntries :many
-SELECT e.id, e.title, j.day, left(j.body_md, 280)::text AS excerpt
+SELECT e.id, e.title, j.day, j.draft, left(j.body_md, 280)::text AS excerpt
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.entry_type = 'stoic' ORDER BY j.day DESC, e.created_at
 `
@@ -459,6 +512,7 @@ type ListStoicEntriesRow struct {
 	ID      uuid.UUID
 	Title   string
 	Day     time.Time
+	Draft   bool
 	Excerpt string
 }
 
@@ -475,6 +529,7 @@ func (q *Queries) ListStoicEntries(ctx context.Context, userID uuid.UUID) ([]Lis
 			&i.ID,
 			&i.Title,
 			&i.Day,
+			&i.Draft,
 			&i.Excerpt,
 		); err != nil {
 			return nil, err
@@ -488,7 +543,7 @@ func (q *Queries) ListStoicEntries(ctx context.Context, userID uuid.UUID) ([]Lis
 }
 
 const updateJournalEntry = `-- name: UpdateJournalEntry :exec
-UPDATE journal_entries SET entry_type = $2, day = $3, body_md = $4 WHERE id = $1
+UPDATE journal_entries SET entry_type = $2, day = $3, body_md = $4, draft = $5 WHERE id = $1
 `
 
 type UpdateJournalEntryParams struct {
@@ -496,6 +551,7 @@ type UpdateJournalEntryParams struct {
 	EntryType string
 	Day       time.Time
 	BodyMd    string
+	Draft     bool
 }
 
 func (q *Queries) UpdateJournalEntry(ctx context.Context, arg UpdateJournalEntryParams) error {
@@ -504,6 +560,7 @@ func (q *Queries) UpdateJournalEntry(ctx context.Context, arg UpdateJournalEntry
 		arg.EntryType,
 		arg.Day,
 		arg.BodyMd,
+		arg.Draft,
 	)
 	return err
 }

@@ -29,6 +29,7 @@ type JournalInput struct {
 	Tags      []string
 	Version   int32
 	Overwrite bool
+	Draft     bool
 }
 
 type JournalModel struct{ store *postgres.Store }
@@ -61,14 +62,14 @@ func (s *JournalModel) Save(ctx context.Context, userID uuid.UUID, in JournalInp
 			if err := CreateEntity(ctx, q, userID, d); err != nil {
 				return err
 			}
-			return q.InsertJournalEntry(ctx, db.InsertJournalEntryParams{ID: in.ID, EntryType: in.Type, Day: in.Day, BodyMd: in.Body})
+			return q.InsertJournalEntry(ctx, db.InsertJournalEntryParams{ID: in.ID, EntryType: in.Type, Day: in.Day, BodyMd: in.Body, Draft: in.Draft})
 		}
 		if err != nil {
 			return err
 		}
 		expected := in.Version
 		if expected != current.Version {
-			same := current.Title == in.Title && current.BodyMd == in.Body && current.EntryType == in.Type && current.Day.Equal(in.Day)
+			same := current.Title == in.Title && current.BodyMd == in.Body && current.EntryType == in.Type && current.Day.Equal(in.Day) && current.Draft == in.Draft
 			switch {
 			case same:
 				version = current.Version
@@ -95,7 +96,7 @@ func (s *JournalModel) Save(ctx context.Context, userID uuid.UUID, in JournalInp
 		if version, err = UpdateEntity(ctx, q, userID, d, expected); err != nil {
 			return err
 		}
-		return q.UpdateJournalEntry(ctx, db.UpdateJournalEntryParams{ID: in.ID, EntryType: in.Type, Day: in.Day, BodyMd: in.Body})
+		return q.UpdateJournalEntry(ctx, db.UpdateJournalEntryParams{ID: in.ID, EntryType: in.Type, Day: in.Day, BodyMd: in.Body, Draft: in.Draft})
 	})
 	return version, err
 }
@@ -116,16 +117,26 @@ type JournalFilter struct {
 	Type, Query, Tag *string
 	From, To         *time.Time
 	Page             int
+	HideDrafts       bool
 }
 
 func (s *JournalModel) List(ctx context.Context, userID uuid.UUID, f JournalFilter) ([]db.ListJournalEntriesRow, bool, error) {
 	rows, err := s.store.ListJournalEntries(ctx, db.ListJournalEntriesParams{
-		UserID: userID, HideStoic: f.Type == nil && f.Query == nil && f.Tag == nil, EntryType: f.Type, Q: f.Query, Tag: f.Tag, FromDay: f.From, ToDay: f.To,
+		UserID: userID, HideStoic: f.Type == nil && f.Query == nil && f.Tag == nil, HideDrafts: f.HideDrafts, EntryType: f.Type, Q: f.Query, Tag: f.Tag, FromDay: f.From, ToDay: f.To,
 		RowLimit: JournalPageSize + 1, RowOffset: int32(f.Page * JournalPageSize)})
 	if len(rows) > JournalPageSize {
 		return rows[:JournalPageSize], true, err
 	}
 	return rows, false, err
+}
+
+func (s *JournalModel) Drafts(ctx context.Context, userID uuid.UUID) ([]db.ListJournalEntriesRow, error) {
+	rows, err := s.store.ListJournalDrafts(ctx, userID)
+	out := make([]db.ListJournalEntriesRow, len(rows))
+	for i, r := range rows {
+		out[i] = db.ListJournalEntriesRow(r)
+	}
+	return out, err
 }
 
 func (s *JournalModel) Months(ctx context.Context, userID uuid.UUID) ([]db.JournalMonthsRow, error) {
@@ -168,6 +179,6 @@ func (s *JournalModel) RestoreRevision(ctx context.Context, userID, id, revision
 		if _, err := UpdateEntity(ctx, q, userID, EntityDraft{ID: id, Kind: KindJournal, Title: r.Title, Body: r.BodyMd, Tags: tags}, current.Version); err != nil {
 			return err
 		}
-		return q.UpdateJournalEntry(ctx, db.UpdateJournalEntryParams{ID: id, EntryType: current.EntryType, Day: current.Day, BodyMd: r.BodyMd})
+		return q.UpdateJournalEntry(ctx, db.UpdateJournalEntryParams{ID: id, EntryType: current.EntryType, Day: current.Day, BodyMd: r.BodyMd, Draft: current.Draft})
 	})
 }

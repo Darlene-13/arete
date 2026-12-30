@@ -31,12 +31,12 @@ func (h *Handlers) StoicDayHandler(c *gin.Context) error {
 	if err != nil {
 		return fault.ErrNotFound
 	}
-	id, err := h.journal.StoicOn(c.Request.Context(), middleware.Owner(c).ID, day)
+	e, err := h.journal.StoicOn(c.Request.Context(), middleware.Owner(c).ID, day)
 	if err != nil {
 		return err
 	}
-	if id != nil {
-		return h.goTo(c, "/journal/"+id.String(), "")
+	if e != nil {
+		return h.goTo(c, templates.EntryHref(*e), "")
 	}
-	return h.show(c, "Daily Stoic", "stoic", templates.JournalEditor(templates.JournalForm{ID: uuid.NewV7().String(), Type: models.JournalStoic, Day: day}))
+	return h.show(c, "Daily Stoic", "stoic", templates.JournalEditor(templates.JournalForm{ID: uuid.NewV7().String(), Type: models.JournalStoic, Day: day, Draft: true}))
 }

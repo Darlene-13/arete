@@ -122,6 +122,7 @@ type JournalEntry struct {
 	EntryType string
 	Day       time.Time
 	BodyMd    string
+	Draft     bool
 }
 
 type JournalRevision struct {

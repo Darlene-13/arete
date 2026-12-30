@@ -7,7 +7,10 @@ templ Stoic(d StoicData) {
 	<section class="panel stoic-today">
 		<p class="meta"><span>{ d.Today.Format("Monday, 2 January") }</span> <span>{ models.StoicTheme(d.Today.Month()) }</span></p>
 		if e := d.Entries.Today; e != nil {
-			<h2 class="h2"><a href={ templ.SafeURL("/journal/" + e.ID.String()) }>{ titleOr(e.Title, "Today’s reflection") }</a></h2>
+			if e.Draft {
+				<p class="chips"><span class="chip">Draft</span></p>
+			}
+			<h2 class="h2"><a href={ templ.SafeURL(entryHref(e.ID, e.Draft)) }>{ titleOr(e.Title, "Today’s reflection") }</a></h2>
 			<p class="entry-excerpt">{ excerpt(e.Excerpt, 240) }</p>
 			<div class="actions">
 				<a class="btn-quiet" href={ templ.SafeURL("/journal/" + e.ID.String() + "/edit") }>Keep writing</a>
@@ -20,7 +23,7 @@ templ Stoic(d StoicData) {
 	for _, e := range d.Entries.Earlier {
 		<section class="panel">
 			<p class="meta">This day in { num(e.Day.Year()) }</p>
-			<h2 class="h3"><a href={ templ.SafeURL("/journal/" + e.ID.String()) }>{ entryTitle(e.Title, e.Day) }</a></h2>
+			<h2 class="h3"><a href={ templ.SafeURL(entryHref(e.ID, e.Draft)) }>{ entryTitle(e.Title, e.Day) }</a></h2>
 			<p class="entry-excerpt">{ excerpt(e.Excerpt, 240) }</p>
 		</section>
 	}
@@ -70,7 +73,7 @@ templ Stoic(d StoicData) {
 			<ul class="rows">
 				for _, e := range d.Entries.Latest {
 					<li class="row">
-						<a href={ templ.SafeURL("/journal/" + e.ID.String()) }>{ titleOr(e.Title, "Untitled") }</a>
+						<a href={ templ.SafeURL(entryHref(e.ID, e.Draft)) }>{ titleOr(e.Title, "Untitled") + draftMark(e.Draft) }</a>
 						<span class="meta">{ e.Day.Format("Mon 2 Jan") }</span>
 					</li>
 				}
