@@ -52,24 +52,26 @@ type ChronicleDay struct {
 	Habits  []db.DayHabitsRow
 	Reading []db.DayReadingRow
 	Study   []db.DayStudyRow
+	Gym     []db.ListWorkoutsRow
 	Ratings map[string]int16
 }
 
 func (d ChronicleDay) Empty() bool {
-	return len(d.Journal)+len(d.Events)+len(d.Tasks)+len(d.Habits)+len(d.Reading)+len(d.Study) == 0
+	return len(d.Journal)+len(d.Events)+len(d.Tasks)+len(d.Habits)+len(d.Reading)+len(d.Study)+len(d.Gym) == 0
 }
 
 func (s *ChronicleModel) Day(ctx context.Context, u Owner, day time.Time) (ChronicleDay, error) {
 	next := day.AddDate(0, 0, 1)
 	start, end := u.Bounds(day)
 	out := ChronicleDay{Ratings: map[string]int16{}}
-	var errs [7]error
+	var errs [8]error
 	out.Journal, errs[0] = s.store.ListJournalEntries(ctx, db.ListJournalEntriesParams{UserID: u.ID, FromDay: &day, ToDay: &next, RowLimit: 100})
 	out.Events, errs[1] = s.Events(ctx, u.ID, day, next)
 	out.Tasks, errs[2] = s.store.DayTasks(ctx, db.DayTasksParams{UserID: u.ID, DayStart: start, DayEnd: end})
 	out.Habits, errs[3] = s.store.DayHabits(ctx, db.DayHabitsParams{UserID: u.ID, Day: day})
 	out.Reading, errs[4] = s.store.DayReading(ctx, db.DayReadingParams{UserID: u.ID, Day: day})
 	out.Study, errs[5] = s.store.DayStudy(ctx, db.DayStudyParams{UserID: u.ID, Day: day})
+	out.Gym, errs[7] = s.store.ListWorkouts(ctx, db.ListWorkoutsParams{UserID: u.ID, Day: &day, PageSize: 20})
 	ratings, err := s.store.ListDayRatings(ctx, db.ListDayRatingsParams{UserID: u.ID, Day: day})
 	errs[6] = err
 	for _, r := range ratings {

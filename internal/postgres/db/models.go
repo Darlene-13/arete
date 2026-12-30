@@ -10,6 +10,12 @@ import (
 	"uuid"
 )
 
+type BodyWeight struct {
+	UserID uuid.UUID
+	Day    time.Time
+	Grams  int32
+}
+
 type Book struct {
 	ID           uuid.UUID
 	Kind         string
@@ -60,6 +66,18 @@ type Event struct {
 	Details  string
 	StartsAt *time.Time
 	EndsAt   *time.Time
+}
+
+type Exercise struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Name       string
+	Measure    string
+	Muscle     string
+	Equipment  string
+	Notes      string
+	ArchivedAt *time.Time
+	CreatedAt  time.Time
 }
 
 type GlobalRecord struct {
@@ -165,6 +183,22 @@ type ReadingSession struct {
 	Minutes *int32
 }
 
+type Routine struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
+type RoutineExercise struct {
+	ID         uuid.UUID
+	RoutineID  uuid.UUID
+	ExerciseID uuid.UUID
+	Position   int32
+	Sets       int16
+	Target     string
+}
+
 type StudySession struct {
 	ID       uuid.UUID
 	TopicID  uuid.UUID
@@ -230,4 +264,35 @@ type User struct {
 	DayStartsAt int16
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type Workout struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Name       string
+	Day        time.Time
+	Notes      string
+	Minutes    *int16
+	StartedAt  time.Time
+	FinishedAt *time.Time
+}
+
+type WorkoutExercise struct {
+	ID         uuid.UUID
+	WorkoutID  uuid.UUID
+	ExerciseID uuid.UUID
+	Position   int32
+	Sets       int16
+	Target     string
+}
+
+type WorkoutSet struct {
+	ID                uuid.UUID
+	WorkoutExerciseID uuid.UUID
+	Kind              string
+	Grams             *int32
+	Reps              *int32
+	Seconds           *int32
+	Metres            *int32
+	CreatedAt         time.Time
 }

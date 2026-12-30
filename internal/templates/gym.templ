@@ -1,0 +1,604 @@
+package templates
+
+import (
+	"time"
+
+	"github.com/Darlene-13/arete/internal/models"
+	"github.com/Darlene-13/arete/internal/postgres/db"
+)
+
+templ gymNav(active string) {
+	<nav class="tabs" aria-label="Gym">
+		for _, t := range gymTabs {
+			<a
+				href={ templ.SafeURL(t[1]) }
+				if t[0] == active {
+					aria-current="page"
+				}
+			>{ t[2] }</a>
+		}
+	</nav>
+}
+
+templ chartView(c chart) {
+	<svg class="chart" viewBox="0 0 360 170" role="img" aria-label={ c.Name + " from " + c.From + " to " + c.To }>
+		for _, t := range c.Ticks {
+			<line class="chart-grid" x1="34" x2="360" y1={ t.Y } y2={ t.Y }></line>
+			<text x="28" y={ t.TextY } text-anchor="end">{ t.Label }</text>
+		}
+		if c.Path != "" {
+			<path class="chart-line" d={ c.Path }></path>
+		}
+		for _, m := range c.Marks {
+			<g>
+				<title>{ m.Title }</title>
+				<rect class="chart-hit" x={ m.HitX } y="0" width={ m.HitW } height="150"></rect>
+				if m.H != "" {
+					<path class="chart-bar" d={ m.H }></path>
+				}
+				if m.Dot {
+					<circle class="chart-dot" cx={ m.X } cy={ m.Y } r="4"></circle>
+				}
+				if m.Label != "" {
+					<text class="chart-value" x={ m.X } y={ m.Y } text-anchor="middle">{ m.Label }</text>
+				}
+			</g>
+		}
+		if c.Last != "" {
+			<text class="chart-value" x={ c.LastX } y={ c.LastY }>{ c.Last }</text>
+		}
+		<text x="34" y="166">{ c.From }</text>
+		<text x="360" y="166" text-anchor="end">{ c.To }</text>
+	</svg>
+}
+
+templ workoutRow(w db.ListWorkoutsRow, dated bool) {
+	<li class="row row-tall">
+		<a href={ templ.SafeURL("/gym/workouts/" + w.ID.String()) }>{ w.Name }</a>
+		<span class="meta">
+			if dated {
+				<span>{ shortDay(w.Day) }</span>
+			}
+			<span>{ workoutFacts(w) }</span>
+		</span>
+	</li>
+}
+
+templ startButton(routine, text, class string) {
+	<form method="post" action="/gym/workouts">
+		<input type="hidden" name="routine_id" value={ routine }/>
+		<button class={ class } type="submit">{ text }</button>
+	</form>
+}
+
+templ exerciseOptions(list []db.ListExercisesRow) {
+	<option value="">Choose an exercise</option>
+	for _, g := range byMuscle(list, false) {
+		<optgroup label={ label(g.Muscle) }>
+			for _, x := range g.Exercises {
+				<option value={ x.ID.String() }>{ x.Name }</option>
+			}
+		</optgroup>
+	}
+}
+
+templ Gym(d GymData) {
+	@heading("Gym", "") {
+		if d.Open == nil {
+			@startButton("", "Start an empty workout", "btn")
+		}
+	}
+	@gymNav("overview")
+	if d.Open != nil {
+		<div class="notice between">
+			<span><strong>{ d.Open.Name }</strong> is still open.</span>
+			<a class="btn" href={ templ.SafeURL("/gym/workouts/" + d.Open.ID.String()) }>Continue</a>
+		</div>
+	}
+	<div class="front">
+		<div class="front-main">
+			<section class="panel">
+				<h2 class="h2">This week</h2>
+				<dl class="gym-stats">
+					<div><dt>Workouts</dt><dd>{ num(d.week().Workouts) }</dd></div>
+					<div><dt>Sets</dt><dd>{ num(d.week().Sets) }</dd></div>
+					<div><dt>Lifted</dt><dd>{ volumeText(d.week().Volume) }</dd></div>
+					<div><dt>Time</dt><dd>{ duration(int64(d.week().Minutes)) }</dd></div>
+				</dl>
+			</section>
+			if c := weekBars(d.Summary.Weeks); len(c.Marks) > 0 {
+				<section class="panel">
+					<h2 class="h3">Sets each week</h2>
+					<p class="meta">Last twelve weeks. Warm-ups aren’t counted.</p>
+					@chartView(c)
+				</section>
+			}
+			<section class="panel">
+				<div class="panel-head">
+					<h2 class="h3">Recent workouts</h2>
+					if len(d.Recent) > 5 {
+						<a class="meta" href="/gym/history">All workouts</a>
+					}
+				</div>
+				if len(d.Recent) == 0 {
+					<p class="empty">Your finished workouts appear here. Start an empty one, or build a routine first.</p>
+				}
+				<ul class="rows">
+					for _, w := range d.recent() {
+						@workoutRow(w, true)
+					}
+				</ul>
+			</section>
+		</div>
+		<div class="front-side">
+			<section class="panel">
+				<div class="panel-head">
+					<h2 class="h3">Start a routine</h2>
+					<a class="meta" href="/gym/routines">Edit routines</a>
+				</div>
+				if len(d.Routines) == 0 {
+					<p class="empty">A routine is a list of exercises you repeat, such as leg day. <a href="/gym/routines">Make one</a></p>
+				}
+				<ul class="rows">
+					for _, r := range d.Routines {
+						<li class="row">
+							<a href={ templ.SafeURL("/gym/routines/" + r.ID.String()) }>{ r.Name }</a>
+							if d.Open == nil && len(r.Exercises) > 0 {
+								@startButton(r.ID.String(), "Start", "btn-quiet")
+							} else {
+								<span class="meta">{ plural(int64(len(r.Exercises)), "exercise", "exercises") }</span>
+							}
+						</li>
+					}
+				</ul>
+			</section>
+			if bars := muscleBars(d.Summary.Muscles); len(bars) > 0 {
+				<section class="panel">
+					<h2 class="h3">Sets per muscle this week</h2>
+					<ul class="set-list">
+						for _, b := range bars {
+							<li class="muscle">
+								<span>{ b.Name }</span>
+								<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="chart-bar" width={ b.Width } height="10"></rect></svg>
+								<b>{ num(b.Sets) }</b>
+							</li>
+						}
+					</ul>
+				</section>
+			}
+		</div>
+	</div>
+}
+
+templ GymHistory(list []db.ListWorkoutsRow, page int, more bool) {
+	@heading("Workouts", "")
+	@gymNav("history")
+	if len(list) == 0 {
+		<p class="empty">No finished workouts yet.</p>
+	} else {
+		<section class="panel">
+			<ul class="rows">
+				for _, w := range list {
+					@workoutRow(w, true)
+				}
+			</ul>
+		</section>
+	}
+	@pager(page, more, "/gym/history?")
+}
+
+templ editMark(d WorkoutData) {
+	if d.Workout.FinishedAt != nil {
+		<input type="hidden" name="edit" value="1"/>
+	}
+}
+
+templ numberField(name, text, value, mode string) {
+	<label class="field"><span>{ text }</span><input class="input" name={ name } value={ value } inputmode={ mode } autocomplete="off"/></label>
+}
+
+templ WorkoutPage(d WorkoutData) {
+	<header class="head">
+		<div>
+			<p class="meta"><a href="/gym">Gym</a></p>
+			<h1 class="h1">{ d.Workout.Name }</h1>
+			<p class="meta">
+				<span>{ longDay(d.Workout.Day) }</span>
+				if d.Workout.Minutes != nil {
+					<span>{ duration(int64(*d.Workout.Minutes)) }</span>
+				}
+				<span>{ plural(int64(d.Workout.SetCount), "set", "sets") }</span>
+				if d.Workout.Volume > 0 {
+					<span>{ volumeText(d.Workout.Volume) } lifted</span>
+				}
+				if d.Workout.Records > 0 {
+					<span>{ plural(int64(d.Workout.Records), "personal record", "personal records") }</span>
+				}
+			</p>
+		</div>
+		<div class="head-actions">
+			if d.Workout.FinishedAt == nil {
+				<form method="post" action={ templ.SafeURL("/gym/workouts/" + d.Workout.ID.String() + "/finish") }>
+					<button class="btn" type="submit">Finish workout</button>
+				</form>
+			} else if d.Edit {
+				<a class="btn" href={ templ.SafeURL("/gym/workouts/" + d.Workout.ID.String()) }>Done editing</a>
+			} else {
+				<a class="btn-quiet" href={ templ.SafeURL("/gym/workouts/" + d.Workout.ID.String() + "?edit=1") }>Edit</a>
+			}
+		</div>
+	</header>
+	if !d.Edit && d.Workout.Notes != "" {
+		<section class="panel">
+			<div class="prose">
+				@md(d.Workout.Notes)
+			</div>
+		</section>
+	}
+	for _, x := range d.Workout.Exercises {
+		<section class="panel exercise-panel" id={ "x-" + x.ID.String() }>
+			<div class="panel-head">
+				<h2 class="h3"><a href={ templ.SafeURL("/gym/exercises/" + x.ExerciseID.String()) }>{ x.Name }</a></h2>
+				if d.Edit {
+					<form method="post" action={ templ.SafeURL("/gym/workout-exercises/" + x.ID.String() + "/delete") } data-confirm={ "Remove " + x.Name + " and its sets from this workout?" }>
+						@editMark(d)
+						<button class="btn-tiny danger" type="submit" aria-label={ "Remove " + x.Name }>Remove</button>
+					</form>
+				}
+			</div>
+			<p class="meta">
+				if d.Edit && planText(x.ListWorkoutExercisesRow.Sets, x.Target) != "" {
+					<span>Plan: { planText(x.ListWorkoutExercisesRow.Sets, x.Target) }</span>
+				}
+				if x.LastDay != nil && setsText(x.Previous) != "" {
+					<span>Last time, { relDay(*x.LastDay, d.Today) }: { setsText(x.Previous) }</span>
+				} else if d.Edit {
+					<span>First time doing this.</span>
+				}
+			</p>
+			if d.Edit && x.Notes != "" {
+				<p class="meta">{ x.Notes }</p>
+			}
+			<ol class="set-list">
+				for i, s := range x.Sets {
+					<li class="set">
+						<span class="meta">{ setName(x.Sets, i) }</span>
+						<span>
+							<strong>{ setText(s.GymSet) }</strong>
+							for _, r := range s.Records {
+								<span class="chip chip-good">{ r }</span>
+							}
+						</span>
+						if d.Edit {
+							<form method="post" action={ templ.SafeURL("/gym/sets/" + s.ID.String() + "/delete") }>
+								@editMark(d)
+								<input type="hidden" name="at" value={ x.ID.String() }/>
+								<button class="btn-tiny danger" type="submit" aria-label={ "Delete " + setName(x.Sets, i) }>Delete</button>
+							</form>
+						}
+					</li>
+				}
+			</ol>
+			if d.Edit {
+				@setForm(d, x, suggested(x))
+			}
+		</section>
+	}
+	if d.Edit {
+		<section class="panel" id="add">
+			<h2 class="h3">Add an exercise</h2>
+			<form class="inline-form" method="post" action={ templ.SafeURL("/gym/workouts/" + d.Workout.ID.String() + "/exercises") }>
+				@editMark(d)
+				<label class="grow">
+					<span class="sr-only">Exercise</span>
+					<select class="input" name="exercise_id" required>
+						@exerciseOptions(d.Exercises)
+					</select>
+				</label>
+				<button class="btn-quiet" type="submit">Add</button>
+			</form>
+			<p class="meta mt-2">Not in the list? <a href="/gym/exercises/new">Create your own exercise</a></p>
+		</section>
+		<details class="panel fold">
+			<summary><span class="h3">Name, day and notes</span></summary>
+			<form class="stack" method="post" action={ templ.SafeURL("/gym/workouts/" + d.Workout.ID.String()) }>
+				<div class="triple mt-4">
+					@input(field{Name: "name", Label: "Name", Value: d.Workout.Name, Required: true}, nil)
+					@input(field{Name: "day", Label: "Day", Type: "date", Value: iso(d.Workout.Day), Required: true}, nil)
+					@input(field{Name: "minutes", Label: "Minutes", Type: "number", Value: deref(d.Workout.Minutes), Hint: "Worked out for you if left blank."}, nil)
+				</div>
+				@textarea("notes", "Notes", d.Workout.Notes, 3, "", nil)
+				<div class="between">
+					<button class="btn-quiet" type="submit">Save details</button>
+				</div>
+			</form>
+			<div class="mt-4">
+				@removeButton("/gym/workouts/"+d.Workout.ID.String()+"/delete", "this workout")
+			</div>
+		</details>
+	}
+	if d.Workout.FinishedAt == nil {
+		<div class="rest" data-rest hidden>
+			<label>
+				<span>Rest</span>
+				<select>
+					for _, r := range restLengths {
+						<option value={ r[0] }>{ r[1] }</option>
+					}
+				</select>
+			</label>
+			<output></output>
+			<button type="button">Skip</button>
+		</div>
+	}
+}
+
+templ setForm(d WorkoutData, x models.WorkoutExercise, from setDefaults) {
+	<form class="set-form" method="post" action={ templ.SafeURL("/gym/workout-exercises/" + x.ID.String() + "/sets") } data-set-form>
+		@editMark(d)
+		switch x.Measure {
+			case models.MeasureWeightReps:
+				@numberField("weight", "Weight, kg", from.Weight, "decimal")
+				@numberField("reps", "Reps", from.Reps, "numeric")
+			case models.MeasureReps:
+				@numberField("reps", "Reps", from.Reps, "numeric")
+				@numberField("weight", "Added kg", from.Weight, "decimal")
+			case models.MeasureTime:
+				@numberField("minutes", "Minutes", from.Minutes, "numeric")
+				@numberField("seconds", "Seconds", from.Seconds, "numeric")
+			case models.MeasureDistance:
+				@numberField("distance", "Distance, km", from.Distance, "decimal")
+				@numberField("minutes", "Minutes", from.Minutes, "numeric")
+				@numberField("seconds", "Seconds", from.Seconds, "numeric")
+		}
+		@choose("kind", "Set", "normal", models.SetKinds)
+		<button class="btn" type="submit">Log set</button>
+	</form>
+}
+
+templ RoutineList(list []models.Routine) {
+	@heading("Routines", "The exercises you repeat, in order, with a plan for each.")
+	@gymNav("routines")
+	<form class="inline-form narrow" method="post" action="/gym/routines">
+		<label class="field grow"><span>New routine</span><input class="input" name="name" required maxlength="80" placeholder="Leg day" autocomplete="off"/></label>
+		<button class="btn" type="submit">Create</button>
+	</form>
+	if len(list) > 0 {
+		<section class="panel">
+			<ul class="rows">
+				for _, r := range list {
+					<li class="row row-tall">
+						<a href={ templ.SafeURL("/gym/routines/" + r.ID.String()) }>{ r.Name }</a>
+						<span class="meta">{ plural(int64(len(r.Exercises)), "exercise", "exercises") }</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+templ RoutinePage(r models.Routine, exercises []db.ListExercisesRow) {
+	<header class="head">
+		<div>
+			<p class="meta"><a href="/gym/routines">Routines</a></p>
+			<h1 class="h1">{ r.Name }</h1>
+		</div>
+		<div class="head-actions">
+			if len(r.Exercises) > 0 {
+				@startButton(r.ID.String(), "Start this workout", "btn")
+			}
+		</div>
+	</header>
+	<section class="panel">
+		if len(r.Exercises) == 0 {
+			<p class="empty">Add the exercises you do, in the order you do them.</p>
+		}
+		<ol class="rows">
+			for i, x := range r.Exercises {
+				<li class="row row-tall">
+					<a href={ templ.SafeURL("/gym/exercises/" + x.ExerciseID.String()) }>{ x.Name }</a>
+					<form class="cat-edit" method="post" action={ templ.SafeURL("/gym/routine-exercises/" + x.ID.String()) }>
+						<label><span class="sr-only">Sets of { x.Name }</span><input class="input input-short" type="number" name="sets" min="1" max="20" value={ num(int(x.Sets)) } required/></label>
+						<label class="grow"><span class="sr-only">Target for { x.Name }</span><input class="input" name="target" value={ x.Target } maxlength="40" placeholder="8–12 reps"/></label>
+						<button class="btn-tiny" type="submit" aria-label={ "Save the plan for " + x.Name }>Save</button>
+					</form>
+					<span class="row-actions">
+						if i > 0 {
+							<form method="post" action={ templ.SafeURL("/gym/routine-exercises/" + x.ID.String() + "/up") }>
+								<button class="btn-tiny" type="submit" aria-label={ "Move " + x.Name + " up" }>Move up</button>
+							</form>
+						}
+						<form method="post" action={ templ.SafeURL("/gym/routine-exercises/" + x.ID.String() + "/delete") }>
+							<button class="btn-tiny danger" type="submit" aria-label={ "Remove " + x.Name }>Remove</button>
+						</form>
+					</span>
+				</li>
+			}
+		</ol>
+		<form class="inline-form wrap" method="post" action={ templ.SafeURL("/gym/routines/" + r.ID.String() + "/exercises") }>
+			<label class="field grow">
+				<span>Add an exercise</span>
+				<select class="input" name="exercise_id" required>
+					@exerciseOptions(exercises)
+				</select>
+			</label>
+			<label class="field input-short"><span>Sets</span><input class="input" type="number" name="sets" min="1" max="20" value="3" required/></label>
+			<label class="field"><span>Target</span><input class="input" name="target" maxlength="40" placeholder="8–12 reps"/></label>
+			<button class="btn-quiet" type="submit">Add</button>
+		</form>
+	</section>
+	<details class="panel fold">
+		<summary><span class="h3">Rename or delete</span></summary>
+		<form class="inline-form" method="post" action={ templ.SafeURL("/gym/routines/" + r.ID.String()) }>
+			<label class="grow"><span class="sr-only">Name</span><input class="input" name="name" value={ r.Name } required maxlength="80"/></label>
+			<button class="btn-quiet" type="submit">Rename</button>
+		</form>
+		<div class="mt-4">
+			@removeButton("/gym/routines/"+r.ID.String()+"/delete", "this routine")
+		</div>
+	</details>
+}
+
+templ ExerciseList(list []db.ListExercisesRow, today time.Time) {
+	@heading("Exercises", "") {
+		<a class="btn" href="/gym/exercises/new">Add an exercise</a>
+	}
+	@gymNav("exercises")
+	<div class="halves">
+		for _, g := range byMuscle(list, false) {
+			<section class="panel">
+				<h2 class="h3">{ label(g.Muscle) }</h2>
+				@exerciseRows(g.Exercises, today)
+			</section>
+		}
+	</div>
+	if hidden := byMuscle(list, true); len(hidden) > 0 {
+		<details class="panel fold">
+			<summary><span class="h3">Hidden exercises</span></summary>
+			for _, g := range hidden {
+				@exerciseRows(g.Exercises, today)
+			}
+		</details>
+	}
+}
+
+templ exerciseRows(list []db.ListExercisesRow, today time.Time) {
+	<ul class="rows">
+		for _, x := range list {
+			<li class="row">
+				<a href={ templ.SafeURL("/gym/exercises/" + x.ID.String()) }>{ x.Name }</a>
+				if !x.LastDay.IsZero() {
+					<span class="meta">Last done { relDay(x.LastDay, today) }</span>
+				} else {
+					<span class="meta">{ label(x.Equipment) }</span>
+				}
+			</li>
+		}
+	</ul>
+}
+
+templ ExerciseEditor(d ExerciseForm) {
+	<form class="stack narrow" method="post" action={ templ.SafeURL(d.Action) }>
+		<h1 class="h1">
+			if d.Action == "/gym/exercises" {
+				New exercise
+			} else {
+				Edit exercise
+			}
+		</h1>
+		@formAlert(d.Alert)
+		@input(field{Name: "name", Label: "Name", Value: d.In.Name, Required: true}, d.Errors)
+		@choose("measure", "What you record", d.In.Measure, models.Measures)
+		<div class="pair">
+			@choose("muscle", "Main muscle", d.In.Muscle, models.Muscles)
+			<label class="field">
+				<span>Equipment</span>
+				<select class="input" name="equipment">
+					for _, e := range models.Equipment {
+						<option value={ e } selected?={ e == d.In.Equipment }>{ titleOr(label(e), "None") }</option>
+					}
+				</select>
+			</label>
+		</div>
+		@textarea("notes", "Notes", d.In.Notes, 3, "Seat height, grip, cues. Shown while you train.", d.Errors)
+		<div class="actions">
+			<button class="btn" type="submit">Save exercise</button>
+			<a class="btn-quiet" href={ templ.SafeURL(d.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}
+
+templ ExercisePage(x db.Exercise, p models.ExerciseProgress) {
+	<header class="head">
+		<div>
+			<p class="meta"><a href="/gym/exercises">Exercises</a></p>
+			<h1 class="h1">{ x.Name }</h1>
+			<p class="meta">
+				<span>{ label(x.Muscle) }</span>
+				if x.Equipment != "" {
+					<span>{ label(x.Equipment) }</span>
+				}
+				<span>{ label(x.Measure) }</span>
+			</p>
+		</div>
+		<div class="head-actions">
+			<a class="btn-quiet" href={ templ.SafeURL("/gym/exercises/" + x.ID.String() + "/edit") }>Edit</a>
+			<form method="post" action={ templ.SafeURL("/gym/exercises/" + x.ID.String() + "/archive") }>
+				if x.ArchivedAt == nil {
+					<button class="btn-quiet" name="archived" value="1" type="submit">Hide from lists</button>
+				} else {
+					<button class="btn-quiet" name="archived" value="0" type="submit">Bring back</button>
+				}
+			</form>
+		</div>
+	</header>
+	if x.Notes != "" {
+		<p class="intro">{ x.Notes }</p>
+	}
+	if len(p.Sessions) == 0 {
+		<p class="empty">Nothing logged yet. Your bests, charts and history appear here once you’ve done it in a workout.</p>
+	} else {
+		<section class="panel">
+			<h2 class="h3">Your bests</h2>
+			<dl class="gym-stats">
+				for _, s := range bests(x.Measure, p.Best) {
+					<div><dt>{ s.Name }</dt><dd>{ s.Value }</dd></div>
+				}
+				<div><dt>Times done</dt><dd>{ num(len(p.Sessions)) }</dd></div>
+			</dl>
+			if x.Measure == models.MeasureWeightReps {
+				<p class="meta mt-4">The estimated max is the most you might lift once, worked out from sets of up to 12 reps. It’s a guide for tracking progress, not a weight to attempt.</p>
+			}
+		</section>
+		<div class="halves">
+			for _, c := range exerciseCharts(x.Measure, p.Sessions) {
+				<section class="panel">
+					<h2 class="h3">{ c.Name }</h2>
+					@chartView(c)
+				</section>
+			}
+		</div>
+		<section class="panel">
+			<h2 class="h3">History</h2>
+			<ul class="rows">
+				for i := range p.Sessions {
+					<li class="row">
+						<a href={ templ.SafeURL("/gym/workouts/" + p.Sessions[len(p.Sessions)-1-i].Workout.String()) }>{ shortDay(p.Sessions[len(p.Sessions)-1-i].Day) }</a>
+						<span class="meta">{ titleOr(setsText(p.Sessions[len(p.Sessions)-1-i].Sets), "Warm-up only") }</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+templ BodyWeights(list []db.ListBodyWeightsRow, today time.Time) {
+	@heading("Body weight", "Optional. Weight moves up and down day to day, so look at the line, not one number.")
+	@gymNav("weight")
+	<form class="inline-form wrap" method="post" action="/gym/weight">
+		<label class="field"><span>Day</span><input class="input" type="date" name="day" value={ iso(today) } required/></label>
+		<label class="field input-short"><span>Weight, kg</span><input class="input" name="weight" inputmode="decimal" required autocomplete="off"/></label>
+		<button class="btn" type="submit">Save</button>
+	</form>
+	if c := weightChart(list); c.Path != "" {
+		<section class="panel">
+			<h2 class="h3">{ c.Name }</h2>
+			@chartView(c)
+		</section>
+	}
+	if len(list) > 0 {
+		<section class="panel">
+			<ul class="rows">
+				for i := range list {
+					<li class="row">
+						<span>{ shortDay(list[len(list)-1-i].Day) }</span>
+						<span class="row-actions">
+							<strong>{ kg(int(list[len(list)-1-i].Grams)) } kg</strong>
+							@removeButton("/gym/weight/"+iso(list[len(list)-1-i].Day)+"/delete", "this weight")
+						</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}

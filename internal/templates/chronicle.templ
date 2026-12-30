@@ -187,6 +187,16 @@ templ ChronicleDay(u models.Owner, day, today time.Time, d models.ChronicleDay) 
 			</ul>
 		</section>
 	}
+	if len(d.Gym) > 0 {
+		<section class="panel">
+			<h2 class="h3">Gym</h2>
+			<ul class="rows">
+				for _, w := range d.Gym {
+					@workoutRow(w, false)
+				}
+			</ul>
+		</section>
+	}
 	if len(d.Reading)+len(d.Study) > 0 {
 		<section class="panel">
 			<h2 class="h3">Reading and study</h2>

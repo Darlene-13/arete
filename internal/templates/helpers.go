@@ -49,6 +49,7 @@ var mainNav = []navItem{
 	{"journal", "/journal", "Journal"},
 	{"chronicle", "/chronicle", "Chronicle"},
 	{"goals", "/goals", "Goals"},
+	{"gym", "/gym", "Gym"},
 	{"library", "/library", "Library"},
 	{"global", "/global", "Global Opportunities"},
 	{"engineering", "/engineering/backend", "Software Engineering"},
@@ -59,6 +60,7 @@ var mainNav = []navItem{
 var toolNav = []navItem{{"search", "/search", "Search"}, {"trash", "/trash", "Trash"}, {"settings", "/settings", "Settings"}}
 
 var labels = map[string]string{
+	"weight_reps": "Weight and reps", "reps": "Reps only", "time": "Time", "distance_time": "Distance and time", "warmup": "Warm-up", "drop": "Drop set", "failure": "To failure",
 	"free": "Free writing", "daily": "Daily entry", "essay_idea": "Essay idea", "research_question": "Research question",
 	"want_to_read": "Want to read", "reading": "Currently reading", "practise": "Practised", "build": "Built", "read": "Read", "watch": "Watched",
 	"explain": "Explained", "review": "Reviewed", "satisfaction": "General satisfaction", "released": "Let go",
@@ -247,10 +249,10 @@ func intensity(n int64) string {
 	return "4"
 }
 
-var sources = []string{"journal", "task", "habit", "reading", "study", "event"}
+var sources = []string{"journal", "task", "habit", "reading", "study", "workout", "event"}
 
 var sourceNames = map[string][2]string{"journal": {"journal entry", "journal entries"}, "task": {"task done", "tasks done"}, "habit": {"habit kept", "habits kept"},
-	"reading": {"reading session", "reading sessions"}, "study": {"study session", "study sessions"}, "event": {"event", "events"}}
+	"reading": {"reading session", "reading sessions"}, "study": {"study session", "study sessions"}, "workout": {"workout", "workouts"}, "event": {"event", "events"}}
 
 func KnownSource(s string) bool { return slices.Contains(sources, s) }
 
