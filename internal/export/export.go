@@ -1,0 +1,141 @@
+package export
+
+import (
+	"archive/zip"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+	"unicode"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Darlene-13/arete/internal/civil"
+	"github.com/Darlene-13/arete/internal/database"
+)
+
+const owned = "SELECT to_jsonb(x) - 'kind' || jsonb_build_object('title', e.title, 'created_at', e.created_at, 'updated_at', e.updated_at, 'deleted_at', e.deleted_at) FROM %s x JOIN entities e USING (id) WHERE e.user_id = $1 ORDER BY e.id"
+
+var tables = []struct{ Name, Query string }{
+	{"journal_entries", fmt.Sprintf(owned, "journal_entries")},
+	{"journal_revisions", "SELECT to_jsonb(x) FROM journal_revisions x JOIN entities e ON e.id = x.entry_id WHERE e.user_id = $1 ORDER BY x.id"},
+	{"notes", fmt.Sprintf(owned, "notes")},
+	{"goals", fmt.Sprintf(owned, "goals")},
+	{"milestones", "SELECT to_jsonb(x) FROM milestones x JOIN entities e ON e.id = x.goal_id WHERE e.user_id = $1 ORDER BY x.id"},
+	{"tasks", "SELECT to_jsonb(x) - 'user_id' FROM tasks x WHERE user_id = $1 ORDER BY id"},
+	{"habits", "SELECT to_jsonb(x) - 'user_id' FROM habits x WHERE user_id = $1 ORDER BY id"},
+	{"habit_entries", "SELECT to_jsonb(x) FROM habit_entries x JOIN habits h ON h.id = x.habit_id WHERE h.user_id = $1 ORDER BY x.habit_id, x.day"},
+	{"events", fmt.Sprintf(owned, "events")},
+	{"day_ratings", "SELECT to_jsonb(x) - 'user_id' FROM day_ratings x WHERE user_id = $1 ORDER BY day, dimension"},
+	{"books", fmt.Sprintf(owned, "books")},
+	{"reading_sessions", "SELECT to_jsonb(x) FROM reading_sessions x JOIN entities e ON e.id = x.book_id WHERE e.user_id = $1 ORDER BY x.id"},
+	{"learning_paths", fmt.Sprintf(owned, "learning_paths")},
+	{"topics", fmt.Sprintf(owned, "topics")},
+	{"topic_levels", "SELECT to_jsonb(x) FROM topic_levels x JOIN entities e ON e.id = x.topic_id WHERE e.user_id = $1 ORDER BY x.id"},
+	{"study_sessions", "SELECT to_jsonb(x) FROM study_sessions x JOIN entities e ON e.id = x.topic_id WHERE e.user_id = $1 ORDER BY x.id"},
+	{"learning_resources", "SELECT to_jsonb(x) FROM learning_resources x JOIN entities e ON e.id = x.path_id WHERE e.user_id = $1 ORDER BY x.id"},
+	{"links", "SELECT to_jsonb(x) FROM links x JOIN entities e ON e.id = x.from_id WHERE e.user_id = $1 ORDER BY x.from_id, x.to_id"},
+	{"tags", "SELECT to_jsonb(x) - 'user_id' FROM tags x WHERE user_id = $1 ORDER BY id"},
+	{"entity_tags", "SELECT to_jsonb(x) FROM entity_tags x JOIN entities e ON e.id = x.entity_id WHERE e.user_id = $1 ORDER BY 1"},
+}
+
+type Service struct{ store *database.Store }
+
+func New(store *database.Store) *Service { return &Service{store} }
+
+func (s *Service) Archive(ctx context.Context, w io.Writer, userID uuid.UUID) error {
+	tx, err := s.store.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	zw := zip.NewWriter(w)
+	for _, t := range tables {
+		f, err := zw.Create("data/" + t.Name + ".jsonl")
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, t.Query, userID)
+		if err != nil {
+			return fmt.Errorf("export %s: %w", t.Name, err)
+		}
+		var line json.RawMessage
+		if _, err := pgx.ForEachRow(rows, []any{&line}, func() error {
+			_, err := f.Write(append(line, '\n'))
+			return err
+		}); err != nil {
+			return fmt.Errorf("export %s: %w", t.Name, err)
+		}
+	}
+	if err := s.journal(ctx, tx, zw, userID); err != nil {
+		return err
+	}
+	return zw.Close()
+}
+
+func (s *Service) JournalMarkdown(ctx context.Context, w io.Writer, userID uuid.UUID) error {
+	tx, err := s.store.Pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	zw := zip.NewWriter(w)
+	if err := s.journal(ctx, tx, zw, userID); err != nil {
+		return err
+	}
+	return zw.Close()
+}
+
+func (s *Service) journal(ctx context.Context, tx pgx.Tx, zw *zip.Writer, userID uuid.UUID) error {
+	rows, err := tx.Query(ctx, `SELECT e.id, e.title, j.entry_type, j.day, j.body_md,
+		coalesce((SELECT array_agg(t.name ORDER BY t.name) FROM entity_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entity_id = e.id), '{}')
+		FROM journal_entries j JOIN entities e USING (id) WHERE e.user_id = $1 AND e.deleted_at IS NULL ORDER BY j.day, e.id`, userID)
+	if err != nil {
+		return err
+	}
+	var id uuid.UUID
+	var title, kind, body string
+	var day time.Time
+	var tags []string
+	_, err = pgx.ForEachRow(rows, []any{&id, &title, &kind, &day, &body, &tags}, func() error {
+		f, err := zw.Create("journal/" + FileName(day, title, id))
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(f, Markdown(title, kind, day, tags, body))
+		return err
+	})
+	return err
+}
+
+func Markdown(title, kind string, day time.Time, tags []string, body string) string {
+	quote := func(v any) string { b, _ := json.Marshal(v); return string(b) }
+	if tags == nil {
+		tags = []string{}
+	}
+	return fmt.Sprintf("---\ntitle: %s\ndate: %s\ntype: %s\ntags: %s\n---\n\n%s\n", quote(title), day.Format(civil.Layout), kind, quote(tags), body)
+}
+
+func FileName(day time.Time, title string, id uuid.UUID) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(title) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "-"):
+			b.WriteByte('-')
+		}
+		if b.Len() > 60 {
+			break
+		}
+	}
+	name := day.Format(civil.Layout)
+	if slug := strings.Trim(b.String(), "-"); slug != "" {
+		name += "-" + slug
+	}
+	s := id.String()
+	return name + "-" + s[len(s)-6:] + ".md"
+}
