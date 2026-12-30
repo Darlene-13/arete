@@ -35,13 +35,7 @@ func (h *Handlers) HomeHandler(c *gin.Context) error {
 			d.Year, err = h.chronicle.Activity(ctx, u.ID, civil.Date(today.Year(), 1, 1), civil.Date(today.Year()+1, 1, 1))
 			return err
 		},
-		func() error {
-			rows, err := h.goals.TodayTasks(ctx, u)
-			for _, r := range rows {
-				d.Tasks = append(d.Tasks, templates.Task(r))
-			}
-			return err
-		},
+		func() (err error) { d.Tasks, err = h.goals.TodayTasks(ctx, u); return err },
 		func() error {
 			habits, err := h.goals.Habits(ctx, u.ID, today, today)
 			for _, h := range habits {

@@ -22,6 +22,10 @@ Each entry records what was chosen and what would change it.
 
 **Money and claims are checked in Global Opportunities.** A programme counts as funded only when a full award is recorded against it. Funding can't be called anything but unverified without a source and a date, and an eligibility needs a reason. An overall score or a realism figure appears only when everything it depends on has been filled in.
 
+**Finished tasks are kept, not moved.** Done is a view of tasks with a finish time, so undoing is clearing that time. Finishing a repeating task creates the next one, linked to it, and undoing removes that next one if it hasn’t been finished. Quick typing only reads days and times from the end of the line, so “Read The Day After Tomorrow with Amy” stays a title.
+
+**Gym numbers are worked out from the sets, never stored.** Records, estimated maxes, weekly totals and “last time” all come from the logged sets, so correcting an old set corrects everything after it. Weights are whole grams and distances whole metres. The estimated max uses the Epley formula and ignores sets above 12 reps, where it becomes unreliable. Warm-ups never count.
+
 **No login in the app.** ARETÉ has one owner, so access is controlled in front of it, by Vercel Authentication set to All Deployments. The app cannot detect whether that is on. On any other host, put it behind an equivalent such as a VPN or an authenticating proxy. Unless `APP_ENV=production`, which only the Vercel build sets by default, it listens only on this computer. Another host must set that itself. Cross-site requests are still refused by the standard library's origin check.
 
 **A strict content security policy.** No inline scripts or styles, and nothing loaded from other sites. This is why there is no Alpine.js, which needs a looser policy or a special build. htmx and one small script were enough.

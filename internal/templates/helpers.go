@@ -19,7 +19,6 @@ import (
 	"github.com/Darlene-13/arete"
 	"github.com/Darlene-13/arete/internal/civil"
 	"github.com/Darlene-13/arete/internal/markdown"
-	"github.com/Darlene-13/arete/internal/postgres/db"
 )
 
 var assetVersion = sync.OnceValue(func() string {
@@ -46,6 +45,7 @@ type navItem struct{ Key, Href, Label string }
 
 var mainNav = []navItem{
 	{"home", "/command-centre", "Command Centre"},
+	{"tasks", "/tasks", "To-do"},
 	{"journal", "/journal", "Journal"},
 	{"chronicle", "/chronicle", "Chronicle"},
 	{"goals", "/goals", "Goals"},
@@ -318,8 +318,6 @@ func months(year int) []time.Time {
 var months3 = []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
 
 func spine(id uuid.UUID) string { return "cover-" + strconv.Itoa(int(id[15])%5) }
-
-type Task = db.ListOpenTasksRow
 
 func overdue(t Task, today time.Time) bool {
 	return t.CompletedAt == nil && t.DueDay != nil && t.DueDay.Before(today)

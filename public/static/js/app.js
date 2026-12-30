@@ -27,6 +27,67 @@ function undo(e, text) {
 document.addEventListener("htmx:responseError", (e) => undo(e, e.detail.xhr.responseText || "That couldn’t be saved. Try again."));
 document.addEventListener("htmx:sendError", (e) => undo(e, "You seem to be offline, so that wasn’t saved."));
 
+function toast(text, back) {
+  document.querySelector(".toast")?.remove();
+  const box = document.createElement("div");
+  box.className = "toast";
+  box.setAttribute("role", "status");
+  box.append(text);
+  if (back) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Undo";
+    button.addEventListener("click", () => { box.remove(); back(); });
+    box.append(button);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 8000);
+}
+
+document.addEventListener("htmx:afterRequest", (e) => {
+  const row = e.detail.elt.closest?.("[data-task]");
+  if (!row || !e.detail.successful) return;
+  const box = row.querySelector("input[type=checkbox]");
+  const from = !box.checked;
+  const leaves = row.closest("[data-leaves]");
+  row.dataset.started ??= String(from);
+  if (leaves) row.hidden = row.dataset.started !== String(box.checked);
+  toast(decodeURIComponent(e.detail.xhr.getResponseHeader("X-Notice") || "Saved."), () => {
+    row.hidden = false;
+    box.checked = from;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+});
+
+const rest = document.querySelector("[data-rest]");
+if (rest) startRest(rest);
+
+function startRest(bar) {
+  const clock = bar.querySelector("output");
+  const length = bar.querySelector("select");
+  const stop = bar.querySelector("button");
+  length.value = localStorage.getItem("rest-length") || "90";
+  length.addEventListener("change", () => localStorage.setItem("rest-length", length.value));
+  document.querySelectorAll("[data-set-form]").forEach((form) => form.addEventListener("submit", () => {
+    if (length.value !== "0") sessionStorage.setItem("rest-until", String(Date.now() + Number(length.value) * 1000));
+  }));
+  bar.hidden = false;
+  let timer;
+  const show = () => {
+    const until = Number(sessionStorage.getItem("rest-until"));
+    const left = Math.ceil((until - Date.now()) / 1000);
+    const over = until > 0 && left <= 0;
+    clock.hidden = stop.hidden = !until;
+    clock.textContent = over ? "Go" : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    if (over && !bar.classList.contains("is-over") && left > -3) navigator.vibrate?.([200, 100, 200]);
+    bar.classList.toggle("is-over", over);
+    if (!until || over) clearInterval(timer);
+  };
+  stop.addEventListener("click", () => { sessionStorage.removeItem("rest-until"); show(); });
+  timer = setInterval(show, 250);
+  show();
+}
+
 const editor = document.querySelector("[data-editor]");
 if (editor) startEditor(editor);
 

@@ -71,23 +71,6 @@ func (q *Queries) DeleteMilestone(ctx context.Context, arg DeleteMilestoneParams
 	return goal_id, err
 }
 
-const deleteTask = `-- name: DeleteTask :execrows
-DELETE FROM tasks WHERE id = $1 AND user_id = $2
-`
-
-type DeleteTaskParams struct {
-	ID     uuid.UUID
-	UserID uuid.UUID
-}
-
-func (q *Queries) DeleteTask(ctx context.Context, arg DeleteTaskParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTask, arg.ID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getGoal = `-- name: GetGoal :one
 SELECT e.id, e.title, e.version, e.created_at, e.updated_at, g.description, g.status, g.target_day, g.closed_at
 FROM goals g JOIN entities e ON e.id = g.id WHERE e.id = $1 AND e.user_id = $2 AND e.deleted_at IS NULL
@@ -127,31 +110,6 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (GetGoalRow, e
 	return i, err
 }
 
-const getTask = `-- name: GetTask :one
-SELECT id, user_id, goal_id, title, due_day, priority_day, completed_at, created_at FROM tasks WHERE id = $1 AND user_id = $2
-`
-
-type GetTaskParams struct {
-	ID     uuid.UUID
-	UserID uuid.UUID
-}
-
-func (q *Queries) GetTask(ctx context.Context, arg GetTaskParams) (Task, error) {
-	row := q.db.QueryRow(ctx, getTask, arg.ID, arg.UserID)
-	var i Task
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.GoalID,
-		&i.Title,
-		&i.DueDay,
-		&i.PriorityDay,
-		&i.CompletedAt,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const insertGoal = `-- name: InsertGoal :exec
 INSERT INTO goals (id, description, target_day) VALUES ($1, $2, $3)
 `
@@ -187,35 +145,6 @@ func (q *Queries) InsertHabit(ctx context.Context, arg InsertHabitParams) (int64
 		arg.Name,
 		arg.StartedDay,
 		arg.GoalID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const insertTask = `-- name: InsertTask :execrows
-INSERT INTO tasks (user_id, goal_id, title, due_day, priority_day)
-SELECT $1, $2, $3, $4, $5
-WHERE $2::uuid IS NULL OR EXISTS
-  (SELECT 1 FROM entities e WHERE e.id = $2 AND e.user_id = $1 AND e.kind = 'goal' AND e.deleted_at IS NULL)
-`
-
-type InsertTaskParams struct {
-	UserID      uuid.UUID
-	GoalID      *uuid.UUID
-	Title       string
-	DueDay      *time.Time
-	PriorityDay *time.Time
-}
-
-func (q *Queries) InsertTask(ctx context.Context, arg InsertTaskParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertTask,
-		arg.UserID,
-		arg.GoalID,
-		arg.Title,
-		arg.DueDay,
-		arg.PriorityDay,
 	)
 	if err != nil {
 		return 0, err
@@ -271,60 +200,6 @@ func (q *Queries) ListDeadlines(ctx context.Context, arg ListDeadlinesParams) ([
 			&i.Ref,
 			&i.Title,
 			&i.DueDay,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listDoneTasks = `-- name: ListDoneTasks :many
-SELECT t.id, t.user_id, t.goal_id, t.title, t.due_day, t.priority_day, t.completed_at, t.created_at, e.title AS goal_title FROM tasks t LEFT JOIN entities e ON e.id = t.goal_id AND e.deleted_at IS NULL
-WHERE t.user_id = $1 AND t.completed_at IS NOT NULL
-  AND ($2::uuid IS NULL OR t.goal_id = $2)
-ORDER BY t.completed_at DESC LIMIT 50
-`
-
-type ListDoneTasksParams struct {
-	UserID uuid.UUID
-	GoalID *uuid.UUID
-}
-
-type ListDoneTasksRow struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	GoalID      *uuid.UUID
-	Title       string
-	DueDay      *time.Time
-	PriorityDay *time.Time
-	CompletedAt *time.Time
-	CreatedAt   time.Time
-	GoalTitle   *string
-}
-
-func (q *Queries) ListDoneTasks(ctx context.Context, arg ListDoneTasksParams) ([]ListDoneTasksRow, error) {
-	rows, err := q.db.Query(ctx, listDoneTasks, arg.UserID, arg.GoalID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListDoneTasksRow{}
-	for rows.Next() {
-		var i ListDoneTasksRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.GoalID,
-			&i.Title,
-			&i.DueDay,
-			&i.PriorityDay,
-			&i.CompletedAt,
-			&i.CreatedAt,
-			&i.GoalTitle,
 		); err != nil {
 			return nil, err
 		}
@@ -507,116 +382,6 @@ func (q *Queries) ListMilestones(ctx context.Context, arg ListMilestonesParams) 
 	return items, nil
 }
 
-const listOpenTasks = `-- name: ListOpenTasks :many
-SELECT t.id, t.user_id, t.goal_id, t.title, t.due_day, t.priority_day, t.completed_at, t.created_at, e.title AS goal_title FROM tasks t LEFT JOIN entities e ON e.id = t.goal_id AND e.deleted_at IS NULL
-WHERE t.user_id = $1 AND t.completed_at IS NULL
-  AND ($2::uuid IS NULL OR t.goal_id = $2)
-ORDER BY t.due_day NULLS LAST, t.created_at
-`
-
-type ListOpenTasksParams struct {
-	UserID uuid.UUID
-	GoalID *uuid.UUID
-}
-
-type ListOpenTasksRow struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	GoalID      *uuid.UUID
-	Title       string
-	DueDay      *time.Time
-	PriorityDay *time.Time
-	CompletedAt *time.Time
-	CreatedAt   time.Time
-	GoalTitle   *string
-}
-
-func (q *Queries) ListOpenTasks(ctx context.Context, arg ListOpenTasksParams) ([]ListOpenTasksRow, error) {
-	rows, err := q.db.Query(ctx, listOpenTasks, arg.UserID, arg.GoalID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListOpenTasksRow{}
-	for rows.Next() {
-		var i ListOpenTasksRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.GoalID,
-			&i.Title,
-			&i.DueDay,
-			&i.PriorityDay,
-			&i.CompletedAt,
-			&i.CreatedAt,
-			&i.GoalTitle,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listTodayTasks = `-- name: ListTodayTasks :many
-SELECT t.id, t.user_id, t.goal_id, t.title, t.due_day, t.priority_day, t.completed_at, t.created_at, e.title AS goal_title FROM tasks t LEFT JOIN entities e ON e.id = t.goal_id AND e.deleted_at IS NULL
-WHERE t.user_id = $1 AND (
-  (t.completed_at IS NULL AND (t.priority_day <= $2::date OR t.due_day <= $2::date))
-  OR (t.completed_at >= $3::timestamptz))
-ORDER BY t.completed_at NULLS FIRST, t.priority_day DESC NULLS LAST, t.due_day NULLS LAST, t.created_at
-`
-
-type ListTodayTasksParams struct {
-	UserID   uuid.UUID
-	Today    time.Time
-	DayStart time.Time
-}
-
-type ListTodayTasksRow struct {
-	ID          uuid.UUID
-	UserID      uuid.UUID
-	GoalID      *uuid.UUID
-	Title       string
-	DueDay      *time.Time
-	PriorityDay *time.Time
-	CompletedAt *time.Time
-	CreatedAt   time.Time
-	GoalTitle   *string
-}
-
-func (q *Queries) ListTodayTasks(ctx context.Context, arg ListTodayTasksParams) ([]ListTodayTasksRow, error) {
-	rows, err := q.db.Query(ctx, listTodayTasks, arg.UserID, arg.Today, arg.DayStart)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListTodayTasksRow{}
-	for rows.Next() {
-		var i ListTodayTasksRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.GoalID,
-			&i.Title,
-			&i.DueDay,
-			&i.PriorityDay,
-			&i.CompletedAt,
-			&i.CreatedAt,
-			&i.GoalTitle,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const markHabit = `-- name: MarkHabit :execrows
 INSERT INTO habit_entries (habit_id, day)
 SELECT h.id, $1 FROM habits h WHERE h.id = $2 AND h.user_id = $3
@@ -667,43 +432,6 @@ type SetHabitArchivedParams struct {
 
 func (q *Queries) SetHabitArchived(ctx context.Context, arg SetHabitArchivedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setHabitArchived, arg.Archived, arg.ID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const setTaskDone = `-- name: SetTaskDone :execrows
-UPDATE tasks SET completed_at = CASE WHEN $1::bool THEN coalesce(completed_at, now()) END
-WHERE id = $2 AND user_id = $3
-`
-
-type SetTaskDoneParams struct {
-	Done   bool
-	ID     uuid.UUID
-	UserID uuid.UUID
-}
-
-func (q *Queries) SetTaskDone(ctx context.Context, arg SetTaskDoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTaskDone, arg.Done, arg.ID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const setTaskPriority = `-- name: SetTaskPriority :execrows
-UPDATE tasks SET priority_day = $1 WHERE id = $2 AND user_id = $3
-`
-
-type SetTaskPriorityParams struct {
-	PriorityDay *time.Time
-	ID          uuid.UUID
-	UserID      uuid.UUID
-}
-
-func (q *Queries) SetTaskPriority(ctx context.Context, arg SetTaskPriorityParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTaskPriority, arg.PriorityDay, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -767,32 +495,4 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) error {
 		arg.Status,
 	)
 	return err
-}
-
-const updateTask = `-- name: UpdateTask :execrows
-UPDATE tasks t SET title = $1, due_day = $2, goal_id = $3
-WHERE t.id = $4 AND t.user_id = $5 AND ($3::uuid IS NULL OR EXISTS
-  (SELECT 1 FROM entities e WHERE e.id = $3 AND e.user_id = $5 AND e.kind = 'goal'))
-`
-
-type UpdateTaskParams struct {
-	Title  string
-	DueDay *time.Time
-	GoalID *uuid.UUID
-	ID     uuid.UUID
-	UserID uuid.UUID
-}
-
-func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateTask,
-		arg.Title,
-		arg.DueDay,
-		arg.GoalID,
-		arg.ID,
-		arg.UserID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }

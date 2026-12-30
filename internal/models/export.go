@@ -26,6 +26,7 @@ var exportTables = []struct{ Name, Query string }{
 	{"goals", fmt.Sprintf(exportOwned, "goals")},
 	{"milestones", "SELECT to_jsonb(x) FROM milestones x JOIN entities e ON e.id = x.goal_id WHERE e.user_id = $1 ORDER BY x.id"},
 	{"tasks", "SELECT to_jsonb(x) - 'user_id' FROM tasks x WHERE user_id = $1 ORDER BY id"},
+	{"task_categories", "SELECT to_jsonb(x) - 'user_id' FROM task_categories x WHERE user_id = $1 ORDER BY id"},
 	{"habits", "SELECT to_jsonb(x) - 'user_id' FROM habits x WHERE user_id = $1 ORDER BY id"},
 	{"habit_entries", "SELECT to_jsonb(x) FROM habit_entries x JOIN habits h ON h.id = x.habit_id WHERE h.user_id = $1 ORDER BY x.habit_id, x.day"},
 	{"events", fmt.Sprintf(exportOwned, "events")},

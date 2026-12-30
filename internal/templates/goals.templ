@@ -9,19 +9,13 @@ import (
 )
 
 templ goalTabs(active string) {
-	<nav class="tabs" aria-label="Goals, tasks and habits">
+	<nav class="tabs" aria-label="Goals and habits">
 		<a
 			href="/goals"
 			if active == "goals" {
 				aria-current="page"
 			}
 		>Goals</a>
-		<a
-			href="/tasks"
-			if active == "tasks" {
-				aria-current="page"
-			}
-		>Tasks</a>
 		<a
 			href="/habits"
 			if active == "habits" {
@@ -193,56 +187,6 @@ templ GoalRead(d GoalReadData) {
 		</section>
 	</div>
 	@Connections(d.Goal.ID, d.Linked)
-}
-
-templ TaskList(today time.Time, open, done []Task, active []db.ListGoalsRow) {
-	@heading("Tasks", "")
-	@goalTabs("tasks")
-	<form class="inline-form wrap" method="post" action="/tasks">
-		<label class="field grow"><span>Task</span><input class="input" name="title" required maxlength="300" autocomplete="off"/></label>
-		<label class="field"><span>Due</span><input class="input" type="date" name="due"/></label>
-		@goalPicker(active, "")
-		<button class="btn" type="submit">Add task</button>
-	</form>
-	<section class="panel">
-		<h2 class="h3">Open</h2>
-		if len(open) == 0 {
-			<p class="empty">Nothing open.</p>
-		}
-		<ul class="rows">
-			for _, t := range open {
-				@TaskItem(t, today)
-			}
-		</ul>
-	</section>
-	if len(done) > 0 {
-		<section class="panel">
-			<h2 class="h3">Recently finished</h2>
-			<ul class="rows">
-				for _, t := range done {
-					@TaskItem(t, today)
-				}
-			</ul>
-		</section>
-	}
-}
-
-templ TaskEditor(t db.Task, active []db.ListGoalsRow) {
-	<form class="stack narrow" method="post" action={ templ.SafeURL("/tasks/" + t.ID.String()) }>
-		<h1 class="h1">Edit task</h1>
-		@input(field{Name: "title", Label: "Task", Value: t.Title, Required: true}, nil)
-		<div class="pair">
-			@input(field{Name: "due", Label: "Due", Type: "date", Value: isoPtr(t.DueDay)}, nil)
-			@goalPicker(active, uuidText(t.GoalID))
-		</div>
-		<div class="actions">
-			<button class="btn" type="submit">Save task</button>
-			<a class="btn-quiet" href="/tasks">Cancel</a>
-		</div>
-	</form>
-	<div class="mt-8">
-		@removeButton("/tasks/"+t.ID.String()+"/delete", "this task")
-	</div>
 }
 
 templ HabitList(days []time.Time, list []models.Habit, active []db.ListGoalsRow) {

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,34 @@ func (f *form) day(name string) *time.Time {
 		return nil
 	}
 	return &d
+}
+
+func (f *form) clock(name string) *int16 {
+	s := f.c.PostForm(name)
+	if s == "" {
+		return nil
+	}
+	t, err := time.Parse("15:04", s)
+	if err != nil {
+		f.bad[name] = "Enter a time as hours:minutes."
+		return nil
+	}
+	v := int16(t.Hour()*60 + t.Minute())
+	return &v
+}
+
+func (f *form) scaled(name string, scale float64) *int32 {
+	s := strings.ReplaceAll(strings.TrimSpace(f.c.PostForm(name)), ",", ".")
+	if s == "" {
+		return nil
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil || n != n || n < 0 || n*scale > 1e9 {
+		f.bad[name] = "Enter a number such as 42.5."
+		return nil
+	}
+	v := int32(math.Round(n * scale))
+	return &v
 }
 
 func (f *form) mustDay(name string) time.Time {

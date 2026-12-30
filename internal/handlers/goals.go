@@ -59,12 +59,9 @@ func (h *Handlers) GoalReadHandler(c *gin.Context) error {
 	err = all(
 		func() (err error) { d.Tags, d.Linked, err = h.shared(c, id); return err },
 		func() (err error) { d.Milestones, err = h.goals.Milestones(ctx, u.ID, id); return err },
-		func() error { rows, err := h.goals.OpenTasks(ctx, u.ID, &id); d.Open = rows; return err },
-		func() error {
-			rows, err := h.goals.DoneTasks(ctx, u.ID, &id)
-			for _, r := range rows {
-				d.Done = append(d.Done, templates.Task(r))
-			}
+		func() error { rows, err := h.goals.OpenTasks(ctx, u.ID, &id, nil); d.Open = rows; return err },
+		func() (err error) {
+			d.Done, _, err = h.goals.DoneTasks(ctx, u.ID, models.DoneFilter{GoalID: &id})
 			return err
 		},
 	)

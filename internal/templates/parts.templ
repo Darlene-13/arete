@@ -1,7 +1,6 @@
 package templates
 
 import (
-	"time"
 	"uuid"
 
 	"github.com/Darlene-13/arete/internal/postgres/db"
@@ -194,42 +193,6 @@ templ LinkResults(id uuid.UUID, q string, found []db.LinkCandidatesRow) {
 			</li>
 		}
 	</ul>
-}
-
-templ TaskItem(t Task, today time.Time) {
-	<li class="row task">
-		<form class="check" method="post" action={ templ.SafeURL("/tasks/" + t.ID.String() + "/done") } hx-post={ "/tasks/" + t.ID.String() + "/done" } hx-trigger="change" hx-swap="none">
-			<label>
-				<input type="checkbox" name="done" value="1" checked?={ t.CompletedAt != nil }/>
-				<span>{ t.Title }</span>
-			</label>
-			<noscript><button class="btn-tiny" type="submit">Save</button></noscript>
-		</form>
-		<span class="meta">
-			if t.GoalTitle != nil && t.GoalID != nil {
-				<a href={ templ.SafeURL("/goals/" + t.GoalID.String()) }>{ *t.GoalTitle }</a>
-			}
-			if t.DueDay != nil {
-				if overdue(t, today) {
-					<span class="late">Due { relDay(*t.DueDay, today) }</span>
-				} else {
-					<span>Due { relDay(*t.DueDay, today) }</span>
-				}
-			}
-		</span>
-		<span class="row-actions">
-			if t.CompletedAt == nil {
-				<form method="post" action={ templ.SafeURL("/tasks/" + t.ID.String() + "/today") }>
-					if isToday(t, today) {
-						<button class="btn-tiny" type="submit" name="today" value="0">Not today</button>
-					} else {
-						<button class="btn-tiny" type="submit" name="today" value="1">Do today</button>
-					}
-				</form>
-			}
-			<a class="btn-tiny" href={ templ.SafeURL("/tasks/" + t.ID.String() + "/edit") } aria-label={ "Edit " + t.Title }>Edit</a>
-		</span>
-	</li>
 }
 
 templ noteCards(notes []db.ListNotesLinkedToRow) {

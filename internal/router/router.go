@@ -80,10 +80,17 @@ func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
 	{
 		tasks.GET("", h.Handle(h.TaskListHandler))
 		tasks.POST("", h.Handle(h.TaskAddHandler))
+		tasks.POST("/overdue", h.Handle(h.TaskOverdueHandler))
+		tasks.GET("/categories", h.Handle(h.TaskCategoriesHandler))
+		tasks.POST("/categories", h.Handle(h.TaskCategoryAddHandler))
+		tasks.POST("/categories/:id", h.Handle(h.TaskCategoryUpdateHandler))
+		tasks.POST("/categories/:id/delete", h.Handle(h.TaskCategoryDeleteHandler))
 		tasks.GET("/:id/edit", h.Handle(h.TaskEditHandler))
 		tasks.POST("/:id", h.Handle(h.TaskUpdateHandler))
 		tasks.POST("/:id/done", h.Handle(h.TaskDoneHandler))
 		tasks.POST("/:id/today", h.Handle(h.TaskTodayHandler))
+		tasks.POST("/:id/tomorrow", h.Handle(h.TaskTomorrowHandler))
+		tasks.POST("/:id/star", h.Handle(h.TaskStarHandler))
 		tasks.POST("/:id/delete", h.Handle(h.TaskDeleteHandler))
 	}
 

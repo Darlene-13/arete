@@ -116,14 +116,6 @@ func (s *GoalModel) DeleteMilestone(ctx context.Context, userID, id uuid.UUID) (
 	return ownerOf(s.store.DeleteMilestone(ctx, db.DeleteMilestoneParams{ID: id, UserID: userID}))
 }
 
-func (s *GoalModel) SetTaskDone(ctx context.Context, userID, id uuid.UUID, done bool) error {
-	return fault.Affected(s.store.SetTaskDone(ctx, db.SetTaskDoneParams{ID: id, UserID: userID, Done: done}))
-}
-
-func (s *GoalModel) SetTaskPriority(ctx context.Context, userID, id uuid.UUID, day *time.Time) error {
-	return fault.Affected(s.store.SetTaskPriority(ctx, db.SetTaskPriorityParams{ID: id, UserID: userID, PriorityDay: day}))
-}
-
 func (s *GoalModel) Deadlines(ctx context.Context, u Owner, days int) ([]db.ListDeadlinesRow, error) {
 	today := u.Today()
 	return s.store.ListDeadlines(ctx, db.ListDeadlinesParams{UserID: u.ID, FromDay: today, ToDay: today.AddDate(0, 0, days)})

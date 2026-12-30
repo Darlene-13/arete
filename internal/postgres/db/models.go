@@ -189,6 +189,21 @@ type Task struct {
 	PriorityDay *time.Time
 	CompletedAt *time.Time
 	CreatedAt   time.Time
+	Notes       string
+	AtMinute    *int16
+	CategoryID  *uuid.UUID
+	Starred     bool
+	Repeats     string
+	MonthDay    *int16
+	FollowsID   *uuid.UUID
+}
+
+type TaskCategory struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Name      string
+	Colour    int16
+	CreatedAt time.Time
 }
 
 type Topic struct {

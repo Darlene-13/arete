@@ -35,49 +35,6 @@ FROM entities e WHERE e.id = m.goal_id AND m.id = $1 AND e.user_id = $2 RETURNIN
 -- name: DeleteMilestone :one
 DELETE FROM milestones m USING entities e WHERE e.id = m.goal_id AND m.id = $1 AND e.user_id = $2 RETURNING m.goal_id;
 
--- name: InsertTask :execrows
-INSERT INTO tasks (user_id, goal_id, title, due_day, priority_day)
-SELECT sqlc.arg(user_id), sqlc.narg(goal_id), sqlc.arg(title), sqlc.narg(due_day), sqlc.narg(priority_day)
-WHERE sqlc.narg(goal_id)::uuid IS NULL OR EXISTS
-  (SELECT 1 FROM entities e WHERE e.id = sqlc.narg(goal_id) AND e.user_id = sqlc.arg(user_id) AND e.kind = 'goal' AND e.deleted_at IS NULL);
-
--- name: GetTask :one
-SELECT * FROM tasks WHERE id = $1 AND user_id = $2;
-
--- name: UpdateTask :execrows
-UPDATE tasks t SET title = sqlc.arg(title), due_day = sqlc.narg(due_day), goal_id = sqlc.narg(goal_id)
-WHERE t.id = sqlc.arg(id) AND t.user_id = sqlc.arg(user_id) AND (sqlc.narg(goal_id)::uuid IS NULL OR EXISTS
-  (SELECT 1 FROM entities e WHERE e.id = sqlc.narg(goal_id) AND e.user_id = sqlc.arg(user_id) AND e.kind = 'goal'));
-
--- name: SetTaskDone :execrows
-UPDATE tasks SET completed_at = CASE WHEN sqlc.arg(done)::bool THEN coalesce(completed_at, now()) END
-WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
-
--- name: SetTaskPriority :execrows
-UPDATE tasks SET priority_day = sqlc.narg(priority_day) WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
-
--- name: DeleteTask :execrows
-DELETE FROM tasks WHERE id = $1 AND user_id = $2;
-
--- name: ListOpenTasks :many
-SELECT t.*, e.title AS goal_title FROM tasks t LEFT JOIN entities e ON e.id = t.goal_id AND e.deleted_at IS NULL
-WHERE t.user_id = sqlc.arg(user_id) AND t.completed_at IS NULL
-  AND (sqlc.narg(goal_id)::uuid IS NULL OR t.goal_id = sqlc.narg(goal_id))
-ORDER BY t.due_day NULLS LAST, t.created_at;
-
--- name: ListDoneTasks :many
-SELECT t.*, e.title AS goal_title FROM tasks t LEFT JOIN entities e ON e.id = t.goal_id AND e.deleted_at IS NULL
-WHERE t.user_id = sqlc.arg(user_id) AND t.completed_at IS NOT NULL
-  AND (sqlc.narg(goal_id)::uuid IS NULL OR t.goal_id = sqlc.narg(goal_id))
-ORDER BY t.completed_at DESC LIMIT 50;
-
--- name: ListTodayTasks :many
-SELECT t.*, e.title AS goal_title FROM tasks t LEFT JOIN entities e ON e.id = t.goal_id AND e.deleted_at IS NULL
-WHERE t.user_id = sqlc.arg(user_id) AND (
-  (t.completed_at IS NULL AND (t.priority_day <= sqlc.arg(today)::date OR t.due_day <= sqlc.arg(today)::date))
-  OR (t.completed_at >= sqlc.arg(day_start)::timestamptz))
-ORDER BY t.completed_at NULLS FIRST, t.priority_day DESC NULLS LAST, t.due_day NULLS LAST, t.created_at;
-
 -- name: ListDeadlines :many
 SELECT 'goal'::text AS source, e.id AS ref, e.title, g.target_day::date AS due_day FROM goals g JOIN entities e ON e.id = g.id
 WHERE e.user_id = sqlc.arg(user_id) AND e.deleted_at IS NULL AND g.status = 'active' AND g.target_day BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date

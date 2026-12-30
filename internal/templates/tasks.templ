@@ -1,0 +1,303 @@
+package templates
+
+import (
+	"time"
+
+	"github.com/Darlene-13/arete/internal/models"
+	"github.com/Darlene-13/arete/internal/postgres/db"
+)
+
+templ TaskItem(t Task, today time.Time) {
+	<li class="row task" data-task>
+		<form class="check" method="post" action={ templ.SafeURL("/tasks/" + t.ID.String() + "/done") } hx-post={ "/tasks/" + t.ID.String() + "/done" } hx-trigger="change" hx-swap="none">
+			<label>
+				<input type="checkbox" name="done" value="1" checked?={ t.CompletedAt != nil }/>
+				<span>{ t.Title }</span>
+			</label>
+			<noscript><button class="btn-tiny" type="submit">Save</button></noscript>
+			if t.Notes != "" {
+				<p class="task-notes">{ clipped(t.Notes, 180) }</p>
+			}
+			<p class="task-facts">
+				if t.DueDay != nil {
+					<span class={ templ.KV("late", overdue(t, today)) }>{ dueText(t, today) }</span>
+				}
+				if t.Category != nil {
+					<span><i class={ dotClass(t.Colour) }></i>{ *t.Category }</span>
+				}
+				if t.Repeats != "" {
+					<span>{ repeatNames[t.Repeats] }</span>
+				}
+				if t.GoalTitle != nil && t.GoalID != nil {
+					<a href={ templ.SafeURL("/goals/" + t.GoalID.String()) }>{ *t.GoalTitle }</a>
+				}
+			</p>
+		</form>
+		<span class="row-actions">
+			if t.CompletedAt == nil {
+				<form method="post" action={ templ.SafeURL("/tasks/" + t.ID.String() + "/star") }>
+					<button
+						class={ "star", templ.KV("is-on", t.Starred) }
+						type="submit"
+						if t.Starred {
+							aria-label={ "Remove the star from " + t.Title }
+						} else {
+							aria-label={ "Star " + t.Title }
+						}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"></path></svg>
+					</button>
+				</form>
+				if t.DueDay == nil && !isToday(t, today) {
+					<form method="post" action={ templ.SafeURL("/tasks/" + t.ID.String() + "/today") }>
+						<button class="btn-tiny" type="submit" name="today" value="1">Do today</button>
+					</form>
+				} else if t.DueDay == nil {
+					<form method="post" action={ templ.SafeURL("/tasks/" + t.ID.String() + "/today") }>
+						<button class="btn-tiny" type="submit" name="today" value="0">Not today</button>
+					</form>
+				} else if !t.DueDay.After(today) {
+					<form method="post" action={ templ.SafeURL("/tasks/" + t.ID.String() + "/tomorrow") }>
+						<button class="btn-tiny" type="submit">Tomorrow</button>
+					</form>
+				}
+			}
+			<a class="btn-tiny" href={ templ.SafeURL("/tasks/" + t.ID.String() + "/edit") } aria-label={ "Edit " + t.Title }>Edit</a>
+		</span>
+	</li>
+}
+
+templ taskRows(tasks []Task, today time.Time) {
+	<ul class="rows">
+		for _, t := range tasks {
+			@TaskItem(t, today)
+		}
+	</ul>
+}
+
+templ categoryPicker(list []db.ListTaskCategoriesRow, selected string) {
+	<label class="field">
+		<span>Category</span>
+		<select class="input" name="category_id">
+			<option value="">None</option>
+			for _, c := range list {
+				<option value={ c.ID.String() } selected?={ c.ID.String() == selected }>{ c.Name }</option>
+			}
+		</select>
+	</label>
+}
+
+templ repeatPicker(value string) {
+	<label class="field">
+		<span>Repeats</span>
+		<select class="input" name="repeats">
+			for _, r := range models.TaskRepeats {
+				<option value={ r } selected?={ r == value }>{ repeatNames[r] }</option>
+			}
+		</select>
+	</label>
+}
+
+templ TaskList(d TaskPage) {
+	@heading("To-do", "") {
+		<a class="btn-quiet" href="/tasks/categories">Categories</a>
+	}
+	<nav class="tabs" aria-label="To-do views">
+		for _, v := range TaskViews {
+			<a
+				href={ templ.SafeURL(d.href(v, d.Category)) }
+				if v == d.View {
+					aria-current="page"
+				}
+			>
+				{ label(v) }
+				if n := d.count(v); n > 0 {
+					<span class="tab-count">{ num(n) }</span>
+				}
+			</a>
+		}
+	</nav>
+	if d.View != "done" {
+		<form class="task-add" method="post" action="/tasks">
+			<input type="hidden" name="quick" value="1"/>
+			if d.View == "today" {
+				<input type="hidden" name="today" value="1"/>
+			}
+			<div class="inline-form">
+				<label class="grow">
+					<span class="sr-only">New task</span>
+					<input class="input input-large" name="title" required maxlength="300" placeholder="Call the bank tomorrow 10am #personal" autocomplete="off" aria-describedby="add-hint"/>
+				</label>
+				<button class="btn" type="submit">Add</button>
+			</div>
+			<p class="meta" id="add-hint">Type the day, time, #category or “every Monday” at the end and it’s filled in. Add ! to star it.</p>
+			<details class="add-more">
+				<summary>Add a description or choose the details</summary>
+				<div class="stack">
+					@textarea("notes", "Description", "", 3, "", nil)
+					<div class="triple">
+						@input(field{Name: "due", Label: "Day", Type: "date"}, nil)
+						@input(field{Name: "time", Label: "Time", Type: "time"}, nil)
+						@repeatPicker("")
+						@categoryPicker(d.Categories, d.Category)
+						@goalPicker(d.Goals, "")
+					</div>
+				</div>
+			</details>
+		</form>
+	}
+	if len(d.Categories) > 0 {
+		<nav class="tags cat-filter" aria-label="Filter by category">
+			<a
+				href={ templ.SafeURL(d.href(d.View, "")) }
+				if d.Category == "" {
+					aria-current="true"
+				}
+			>All</a>
+			for _, c := range d.Categories {
+				<a
+					href={ templ.SafeURL(d.href(d.View, c.ID.String())) }
+					if d.Category == c.ID.String() {
+						aria-current="true"
+					}
+				><i class={ dotClass(&c.Colour) }></i>{ c.Name }</a>
+			}
+		</nav>
+	}
+	<div data-leaves>
+		switch d.View {
+			case "today":
+				if len(d.Plan.Overdue) > 0 {
+					<section class="panel">
+						<div class="panel-head">
+							<h2 class="h3">Overdue</h2>
+							<form method="post" action="/tasks/overdue">
+								<button class="btn-tiny" type="submit">Move all of these to today</button>
+							</form>
+						</div>
+						@taskRows(d.Plan.Overdue, d.Today)
+					</section>
+				}
+				<section class="panel">
+					<div class="panel-head">
+						<h2 class="h3">{ d.Today.Format("Monday, 2 January") }</h2>
+						if len(d.Done) > 0 {
+							<a class="meta" href={ templ.SafeURL(d.href("done", d.Category)) }>{ num(len(d.Done)) } done today</a>
+						}
+					</div>
+					if len(d.Plan.Today) == 0 && len(d.Done) > 0 {
+						<p class="empty">Everything for today is done.</p>
+					} else if len(d.Plan.Today) == 0 {
+						<p class="empty">Nothing for today yet.</p>
+					}
+					@taskRows(d.Plan.Today, d.Today)
+				</section>
+			case "upcoming":
+				if len(d.Plan.Upcoming) == 0 {
+					<p class="empty">Nothing scheduled after today. Give a task a day and it waits here until then.</p>
+				}
+				for _, g := range byDue(d.Plan.Upcoming) {
+					<section class="panel">
+						<h2 class="h3">{ capitalised(relDay(g.Day, d.Today)) } <span class="meta">{ g.Day.Format("2 January") }</span></h2>
+						@taskRows(g.Tasks, d.Today)
+					</section>
+				}
+			case "anytime":
+				if len(d.Plan.Anytime) == 0 {
+					<p class="empty">Nothing here. Tasks without a day wait here until you choose them.</p>
+				} else {
+					<section class="panel">
+						@taskRows(d.Plan.Anytime, d.Today)
+					</section>
+				}
+			case "done":
+				<form class="filters" method="get" action="/tasks">
+					<input type="hidden" name="view" value="done"/>
+					<input type="hidden" name="category" value={ d.Category }/>
+					<label class="grow"><span class="sr-only">Search finished tasks</span><input class="input" type="search" name="q" value={ d.Search } placeholder="Search finished tasks"/></label>
+					<button class="btn-quiet" type="submit">Search</button>
+				</form>
+				if len(d.Done) == 0 {
+					<p class="empty">
+						if d.Search != "" {
+							No finished task matches that.
+						} else {
+							Tasks you tick off are kept here. Untick one to put it back on your list.
+						}
+					</p>
+				}
+				for _, g := range byFinished(d.Done, d.User) {
+					<section class="panel">
+						<h2 class="h3">{ capitalised(relDay(g.Day, d.Today)) }</h2>
+						@taskRows(g.Tasks, d.Today)
+					</section>
+				}
+				@pager(d.Page, d.More, d.pageBase())
+		}
+	</div>
+}
+
+templ TaskEditor(d TaskForm) {
+	<form class="stack narrow" method="post" action={ templ.SafeURL("/tasks/" + d.ID.String()) }>
+		<h1 class="h1">Edit task</h1>
+		@formAlert(d.Alert)
+		<input type="hidden" name="back" value={ d.Back }/>
+		@input(field{Name: "title", Label: "Task", Value: d.In.Title, Required: true}, d.Errors)
+		@textarea("notes", "Description", d.In.Notes, 5, "", d.Errors)
+		<div class="triple">
+			@input(field{Name: "due", Label: "Day", Type: "date", Value: isoPtr(d.In.Due)}, d.Errors)
+			@input(field{Name: "time", Label: "Time", Type: "time", Value: minuteClock(d.In.Minute)}, d.Errors)
+			@repeatPicker(d.In.Repeats)
+		</div>
+		<div class="pair">
+			@categoryPicker(d.Categories, uuidText(d.In.CategoryID))
+			@goalPicker(d.Goals, uuidText(d.In.GoalID))
+		</div>
+		<label class="tick-line"><input type="checkbox" name="starred" value="1" checked?={ d.In.Starred }/> <span>Star this task</span></label>
+		<div class="actions">
+			<button class="btn" type="submit">Save task</button>
+			<a class="btn-quiet" href={ templ.SafeURL(d.Back) }>Cancel</a>
+		</div>
+	</form>
+	<div class="mt-8">
+		@removeButton("/tasks/"+d.ID.String()+"/delete", "this task")
+	</div>
+}
+
+templ TaskCategoryList(list []db.ListTaskCategoriesRow) {
+	@heading("To-do categories", "Deleting a category keeps its tasks.") {
+		<a class="btn-quiet" href="/tasks">Back to to-do</a>
+	}
+	<form class="inline-form narrow" method="post" action="/tasks/categories">
+		<label class="field grow"><span>New category</span><input class="input" name="name" required maxlength="40" autocomplete="off"/></label>
+		<button class="btn" type="submit">Add category</button>
+	</form>
+	<section class="panel narrow">
+		if len(list) == 0 {
+			<p class="empty">No categories.</p>
+		}
+		<ul class="rows">
+			for _, c := range list {
+				<li class="row">
+					<form class="cat-edit" method="post" action={ templ.SafeURL("/tasks/categories/" + c.ID.String()) }>
+						<i class={ dotClass(&c.Colour) }></i>
+						<label class="grow"><span class="sr-only">Name</span><input class="input" name="name" value={ c.Name } required maxlength="40"/></label>
+						<label>
+							<span class="sr-only">Colour of { c.Name }</span>
+							<select class="input" name="colour">
+								for n, name := range categoryColours {
+									<option value={ num(n) } selected?={ n == int(c.Colour) }>{ name }</option>
+								}
+							</select>
+						</label>
+						<button class="btn-tiny" type="submit" aria-label={ "Save " + c.Name }>Save</button>
+					</form>
+					<span class="row-actions">
+						<span class="meta">{ num(int(c.OpenTasks)) } open</span>
+						@removeButton("/tasks/categories/"+c.ID.String()+"/delete", "the category "+c.Name)
+					</span>
+				</li>
+			}
+		</ul>
+	</section>
+}
