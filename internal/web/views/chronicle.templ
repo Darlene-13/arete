@@ -3,10 +3,10 @@ package views
 import (
 	"time"
 
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/chronicle"
 	"github.com/Darlene-13/arete/internal/database/db"
 	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/owner"
 )
 
 type MonthData struct {
@@ -132,7 +132,7 @@ func dayTitle(day time.Time, n int64) string {
 	return day.Format("2 January") + ": " + plural(n, "record", "records")
 }
 
-templ ChronicleDay(u auth.User, day, today time.Time, d chronicle.Day) {
+templ ChronicleDay(u owner.User, day, today time.Time, d chronicle.Day) {
 	@heading(longDay(day), "") {
 		<a class="btn-quiet" href={ templ.SafeURL(dayHref(day.AddDate(0, 0, -1))) }>Day before</a>
 		<a class="btn-quiet" href={ templ.SafeURL(dayHref(day.AddDate(0, 0, 1))) }>Day after</a>

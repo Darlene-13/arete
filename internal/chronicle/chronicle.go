@@ -10,12 +10,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/civil"
 	"github.com/Darlene-13/arete/internal/database"
 	"github.com/Darlene-13/arete/internal/database/db"
 	"github.com/Darlene-13/arete/internal/entity"
 	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/owner"
 )
 
 var Dimensions = []string{"productivity", "learning", "discipline", "wellbeing", "relationships", "satisfaction"}
@@ -61,7 +61,7 @@ func (d Day) Empty() bool {
 	return len(d.Journal)+len(d.Events)+len(d.Tasks)+len(d.Habits)+len(d.Reading)+len(d.Study) == 0
 }
 
-func (s *Service) Day(ctx context.Context, u auth.User, day time.Time) (Day, error) {
+func (s *Service) Day(ctx context.Context, u owner.User, day time.Time) (Day, error) {
 	next := day.AddDate(0, 0, 1)
 	start, end := u.Bounds(day)
 	out := Day{Ratings: map[string]int16{}}
@@ -80,7 +80,7 @@ func (s *Service) Day(ctx context.Context, u auth.User, day time.Time) (Day, err
 	return out, errors.Join(errs[:]...)
 }
 
-func (s *Service) Rate(ctx context.Context, u auth.User, day time.Time, scores map[string]int) error {
+func (s *Service) Rate(ctx context.Context, u owner.User, day time.Time, scores map[string]int) error {
 	if day.After(u.Today()) {
 		return fault.Invalid{"day": "That day has not happened yet."}
 	}
@@ -139,7 +139,7 @@ func (in *EventInput) prepare(loc *time.Location) (d entity.Draft, starts, ends 
 	return d, starts, ends, v.Err()
 }
 
-func (s *Service) CreateEvent(ctx context.Context, u auth.User, in EventInput) (uuid.UUID, error) {
+func (s *Service) CreateEvent(ctx context.Context, u owner.User, in EventInput) (uuid.UUID, error) {
 	in.ID = uuid.NewV7()
 	d, starts, ends, err := in.prepare(u.Loc)
 	if err != nil {
@@ -153,7 +153,7 @@ func (s *Service) CreateEvent(ctx context.Context, u auth.User, in EventInput) (
 	})
 }
 
-func (s *Service) UpdateEvent(ctx context.Context, u auth.User, in EventInput) error {
+func (s *Service) UpdateEvent(ctx context.Context, u owner.User, in EventInput) error {
 	d, starts, ends, err := in.prepare(u.Loc)
 	if err != nil {
 		return err

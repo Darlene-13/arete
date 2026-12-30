@@ -12,10 +12,10 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"time"
 
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/chronicle"
 	"github.com/Darlene-13/arete/internal/database/db"
 	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/owner"
 )
 
 type MonthData struct {
@@ -761,7 +761,7 @@ func dayTitle(day time.Time, n int64) string {
 	return day.Format("2 January") + ": " + plural(n, "record", "records")
 }
 
-func ChronicleDay(u auth.User, day, today time.Time, d chronicle.Day) templ.Component {
+func ChronicleDay(u owner.User, day, today time.Time, d chronicle.Day) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

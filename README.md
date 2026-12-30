@@ -14,9 +14,10 @@ Go, Gin, PostgreSQL 18, server-rendered HTML with a little htmx. One binary, no 
    | --- | --- |
    | `DATABASE_URL` | Neon's *pooled* connection string (the host contains `-pooler`) |
    | `DATABASE_URL_UNPOOLED` | Neon's *direct* connection string, used for migrations |
-   | `SETUP_TOKEN` | A secret you make up, 16 characters or more: `openssl rand -base64 24` |
 
-4. **Deploy**, then open `/setup`, enter the setup token and create your account. Only one account can ever exist. You can delete `SETUP_TOKEN` afterwards.
+4. **Lock the site before writing anything.** In Vercel open the project's Settings, Deployment Protection, turn on **Vercel Authentication** and choose **All Deployments**. The default, Standard Protection, leaves the live address open to everyone. ARETÉ has no login of its own, so this setting is the only thing keeping your journal private.
+5. **Deploy**, then open the address in a private browser window. It must ask you to log in to Vercel. If it shows ARETÉ, step 4 is not done.
+6. Open **Settings** in ARETÉ and enter your name and timezone.
 
 Every production deployment compiles the app, applies any new migrations, and only then goes live. If either step fails, the deployment fails and the version already online stays up. Previews never migrate.
 
@@ -28,7 +29,7 @@ Needs Go 1.27, Docker and `make`.
 make local      # http://localhost:3000
 ```
 
-The setup token is `local-setup-token`. This uses a local database and ignores `.env`, so it never touches your live data. `make migrate` and `make run` do read `.env`; quote any value there that contains `&`.
+This uses a local database and ignores `.env`, so it never touches your live data. `make migrate` and `make run` do read `.env`; quote any value there that contains `&`.
 
 | Command | Does |
 | --- | --- |
@@ -47,4 +48,4 @@ Generated files are committed, so neither Vercel nor `go build` needs Node, sqlc
 ## More
 
 - [How it is built, and why](docs/decisions.md)
-- [Backups, restoring, password reset, troubleshooting](docs/operations.md)
+- [Backups, restoring, troubleshooting](docs/operations.md)

@@ -4,7 +4,7 @@ ENV   := set -a; [ ! -f .env ] || . ./.env; set +a;
 
 .PHONY: local db run migrate generate css test check
 
-LOCAL := APP_ENV=development PORT=3000 SETUP_TOKEN=local-setup-token DATABASE_URL=postgres://arete:arete@127.0.0.1:5433/arete DATABASE_URL_UNPOOLED=
+LOCAL := APP_ENV=development PORT=3000 DATABASE_URL=postgres://arete:arete@127.0.0.1:5433/arete DATABASE_URL_UNPOOLED=
 
 local: db
 	$(LOCAL) go run ./cmd/migrate

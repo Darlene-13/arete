@@ -15,7 +15,7 @@ import (
 func TestExportCoversEveryTable(t *testing.T) {
 	t.Parallel()
 	store, ctx := testdb.Open(t), context.Background()
-	excluded := []string{"schema_migrations", "users", "sessions", "login_throttle", "auth_events", "entities"}
+	excluded := []string{"schema_migrations", "users", "entities"}
 	rows, err := store.Pool.Query(ctx, "SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")
 	if err != nil {
 		t.Fatal(err)

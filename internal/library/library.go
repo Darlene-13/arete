@@ -10,11 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/database"
 	"github.com/Darlene-13/arete/internal/database/db"
 	"github.com/Darlene-13/arete/internal/entity"
 	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/owner"
 )
 
 var (
@@ -60,7 +60,7 @@ func (in *Input) prepare(today time.Time) (entity.Draft, error) {
 	return d, v.Err()
 }
 
-func (s *Service) Create(ctx context.Context, u auth.User, in Input) (uuid.UUID, error) {
+func (s *Service) Create(ctx context.Context, u owner.User, in Input) (uuid.UUID, error) {
 	in.ID = uuid.NewV7()
 	d, err := in.prepare(u.Today())
 	if err != nil {
@@ -75,7 +75,7 @@ func (s *Service) Create(ctx context.Context, u auth.User, in Input) (uuid.UUID,
 	})
 }
 
-func (s *Service) Update(ctx context.Context, u auth.User, in Input) error {
+func (s *Service) Update(ctx context.Context, u owner.User, in Input) error {
 	d, err := in.prepare(u.Today())
 	if err != nil {
 		return err
@@ -109,7 +109,7 @@ func (s *Service) Sessions(ctx context.Context, userID, id uuid.UUID) ([]db.Read
 	return s.store.ListReadingSessions(ctx, db.ListReadingSessionsParams{BookID: id, UserID: userID})
 }
 
-func (s *Service) LogSession(ctx context.Context, u auth.User, bookID uuid.UUID, day time.Time, page, minutes *int32) error {
+func (s *Service) LogSession(ctx context.Context, u owner.User, bookID uuid.UUID, day time.Time, page, minutes *int32) error {
 	b, err := s.Get(ctx, u.ID, bookID)
 	if err != nil {
 		return err

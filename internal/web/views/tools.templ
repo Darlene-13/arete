@@ -65,37 +65,19 @@ templ Trash(p Page, items []db.ListTrashRow) {
 	</ul>
 }
 
-templ Settings(p Page, sessions int64) {
+templ Settings(p Page) {
 	@heading("Settings", "")
-	<div class="halves">
+	<div class="narrow">
 		<section class="panel">
 			<h2 class="h3">You</h2>
 			<form class="stack" method="post" action="/settings/profile">
 				@input(field{Name: "name", Label: "Name", Value: p.User.DisplayName, Required: true}, nil)
-				@input(field{Name: "timezone", Label: "Timezone", Value: p.User.Timezone, Hint: "For example Africa/Nairobi or America/New_York.", Required: true}, nil)
+				@input(field{Name: "timezone", Label: "Timezone", Value: knownZone(p.User), DetectZone: true, Hint: "For example Africa/Nairobi or America/New_York.", Required: true}, nil)
 				@input(field{Name: "day_starts_at", Label: "A new day begins at this hour", Type: "number", Value: num(int(p.User.DayStartsAt)), Min: "0", Max: "6", Hint: "0 is midnight. Set 3 if writing at 1 am still belongs to the evening before.", Required: true}, nil)
 				<button class="btn" type="submit">Save</button>
 			</form>
 		</section>
-		<section class="panel">
-			<h2 class="h3">Password</h2>
-			<form class="stack" method="post" action="/settings/password">
-				<input type="hidden" name="username" autocomplete="username" value={ p.User.Email }/>
-				@input(field{Name: "current", Label: "Current password", Type: "password", Autocomplete: "current-password", Required: true}, nil)
-				@input(field{Name: "next", Label: "New password", Type: "password", Autocomplete: "new-password", Hint: "At least 12 characters. Other devices will be signed out.", Required: true}, nil)
-				<button class="btn" type="submit">Change password</button>
-			</form>
-		</section>
 	</div>
-	<section class="panel">
-		<h2 class="h3">Signed-in devices</h2>
-		<p>You’re signed in on { plural(sessions, "device", "devices") }, including this one.</p>
-		if sessions > 1 {
-			<form class="actions" method="post" action="/settings/sessions">
-				<button class="btn-quiet" type="submit">Sign out the others</button>
-			</form>
-		}
-	</section>
 	<section class="panel">
 		<h2 class="h3">Your data</h2>
 		<p>Download everything you’ve recorded: one JSON Lines file for each kind of record, and your journal as Markdown. The file is not encrypted, so keep it somewhere private.</p>

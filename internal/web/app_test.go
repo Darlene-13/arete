@@ -26,8 +26,6 @@ import (
 	"github.com/Darlene-13/arete/internal/testdb"
 )
 
-const password = "correct horse battery"
-
 type client struct {
 	t     *testing.T
 	base  string
@@ -56,17 +54,16 @@ func start(t *testing.T) *client {
 		t.Fatal(err)
 	}
 	logs := &lockedBuffer{}
-	srv := httptest.NewServer(New(config.Config{Development: true, SetupToken: "a-long-enough-setup-token"},
+	srv := httptest.NewServer(New(config.Config{Development: true},
 		slog.New(slog.NewTextHandler(logs, nil)), store, public))
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
 	return &client{t, srv.URL, &http.Client{Jar: jar}, store, logs}
 }
 
-func owner(t *testing.T) *client {
+func newClient(t *testing.T) *client {
 	c := start(t)
-	c.post("/setup", url.Values{"token": {"a-long-enough-setup-token"}, "name": {"Ada"}, "email": {"ada@example.com"}, "password": {password}, "timezone": {"Africa/Nairobi"}}, 200)
-	c.post("/login", url.Values{"email": {"ada@example.com"}, "password": {password}}, 200)
+	c.post("/settings/profile", url.Values{"name": {"Ada"}, "timezone": {"Africa/Nairobi"}, "day_starts_at": {"0"}}, 200)
 	return c
 }
 
@@ -149,53 +146,35 @@ func find(t *testing.T, body, pattern string) string {
 	return m[1]
 }
 
-func TestEveryRouteRequiresTheOwner(t *testing.T) {
+func TestOpensStraightToHome(t *testing.T) {
 	t.Parallel()
 	c := start(t)
-	open := map[string]bool{"GET /healthz": true, "GET /login": true, "POST /login": true, "GET /setup": true, "POST /setup": true}
-	c.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	routes := (&App{cfg: config.Config{Development: true}}).routes(arete.Public).Routes()
-	if len(routes) < 70 {
-		t.Fatalf("only %d routes found", len(routes))
+	has(t, c.get("/", 200), `href="/settings"`, "setting your name and timezone")
+	has(t, c.get("/settings", 200), "data-detect-zone")
+	for _, gone := range []string{"/login", "/setup"} {
+		c.get(gone, 404)
 	}
-	for _, r := range routes {
-		if open[r.Method+" "+r.Path] {
-			continue
-		}
-		path := regexp.MustCompile(`:\w+`).ReplaceAllString(r.Path, uuid.New().String())
-		res, _ := c.do(r.Method, path, nil, nil)
-		if res.StatusCode != http.StatusSeeOther || !strings.HasPrefix(res.Header.Get("Location"), "/login") {
-			t.Errorf("%s %s answered %d to a stranger", r.Method, r.Path, res.StatusCode)
-		}
-	}
-	res, _ := c.do("POST", "/journal/"+uuid.New().String(), nil, map[string]string{"Accept": "application/json"})
-	if res.StatusCode != http.StatusUnauthorized {
-		t.Errorf("autosave without a session: %d", res.StatusCode)
-	}
+	c.post("/settings/profile", url.Values{"name": {"Ada"}, "timezone": {"Africa/Nairobi"}, "day_starts_at": {"0"}}, 200)
+	home := c.get("/", 200)
+	has(t, home, ", Ada")
+	hasNot(t, home, "setting your name and timezone")
 }
 
 func TestRequestsFromOtherSitesAreRefused(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	for _, h := range []map[string]string{{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "https://evil.example"}} {
 		if res, _ := c.do("POST", "/tasks", url.Values{"title": {"forged"}}, h); res.StatusCode != http.StatusForbidden {
 			t.Errorf("%v: %d", h, res.StatusCode)
 		}
 	}
 	hasNot(t, c.get("/tasks", 200), "forged")
-	c.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	for _, next := range []string{"https://evil.example", "//evil.example", `/\evil.example`, "javascript:alert(1)"} {
-		res, _ := c.do("POST", "/login", url.Values{"email": {"ada@example.com"}, "password": {password}, "next": {next}}, nil)
-		if res.Header.Get("Location") != "/" {
-			t.Errorf("next=%q redirected to %q", next, res.Header.Get("Location"))
-		}
-	}
 }
 
 func TestSecurityHeadersAndAssets(t *testing.T) {
 	t.Parallel()
 	c := start(t)
-	res, body := c.do("GET", "/setup", nil, nil)
+	res, body := c.do("GET", "/", nil, nil)
 	csp := res.Header.Get("Content-Security-Policy")
 	if !strings.Contains(csp, "script-src 'self';") || strings.Contains(csp, "unsafe") || res.Header.Get("Cache-Control") != "private, no-store" {
 		t.Errorf("headers: %v", res.Header)
@@ -214,7 +193,7 @@ func TestSecurityHeadersAndAssets(t *testing.T) {
 
 func TestJournalNeverLosesWriting(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	id := find(t, c.get("/journal/new", 200), `action="/journal/([0-9a-f-]+)"`)
 	c.get("/journal/"+id, 404)
 
@@ -268,7 +247,7 @@ func TestJournalNeverLosesWriting(t *testing.T) {
 
 func TestWritingIsSanitised(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	id := uuid.NewV7().String()
 	evil := "**bold** <script>alert(1)</script> <img src=x onerror=alert(2)> [x](javascript:alert(3)) <a href='https://ok.example' onclick='alert(4)'>ok</a>"
 	c.autosave(id, url.Values{"version": {"0"}, "title": {"<b>t</b>"}, "type": {"free"}, "day": {"2026-12-30"}, "body": {evil}})
@@ -279,7 +258,7 @@ func TestWritingIsSanitised(t *testing.T) {
 
 func TestGoalsTasksAndHabits(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	goal, page := c.post("/goals", url.Values{"title": {"Understand databases"}, "description": {"So I can build one."}, "target": {"2027-06-01"}, "tags": {"craft"}}, 200)
 	has(t, page, "Understand databases", "Target 1 Jun 2027")
 	id := strings.TrimPrefix(goal, "/goals/")
@@ -312,7 +291,7 @@ func TestGoalsTasksAndHabits(t *testing.T) {
 
 func TestLibraryAndConnections(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	book, _ := c.post("/library", url.Values{"title": {"Middlemarch"}, "author": {"George Eliot"}, "category": {"Literature"}, "status": {"want_to_read"}, "pages": {"800"}}, 200)
 	today := time.Now().UTC().Format("2006-01-02")
 	c.post(book+"/sessions", url.Values{"day": {today}, "page": {"200"}, "minutes": {"45"}}, 200)
@@ -339,7 +318,7 @@ func TestLibraryAndConnections(t *testing.T) {
 
 func TestLearningNeedsEvidence(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	path, _ := c.post("/learning", url.Values{"title": {"Operating Systems"}, "objectives": {"Write a scheduler."}}, 200)
 	c.post(path+"/topics", url.Values{"title": {"Virtual memory"}}, 200)
 	topic := "/topics/" + find(t, c.get(path, 200), `href="/topics/([0-9a-f-]+)"`)
@@ -369,7 +348,7 @@ func TestLearningNeedsEvidence(t *testing.T) {
 
 func TestUnreadableValuesWriteNothing(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	book, _ := c.post("/library", url.Values{"title": {"Emma"}, "category": {"Literature"}, "status": {"reading"}, "pages": {"400"}}, 200)
 	path, _ := c.post("/learning", url.Values{"title": {"Compilers"}}, 200)
 	c.post(path+"/topics", url.Values{"title": {"Parsing"}}, 200)
@@ -414,7 +393,7 @@ func TestUnreadableValuesWriteNothing(t *testing.T) {
 
 func TestChronicle(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	_, page := c.post("/chronicle/events", url.Values{"title": {"Graduation"}, "day": {"2026-11-20"}, "from": {"14:30"}, "to": {"16:00"}}, 200)
 	has(t, page, "Graduation", "14:30", "16:00")
 	_, page = c.post("/chronicle/events", url.Values{"title": {"Backwards"}, "day": {"2026-11-20"}, "from": {"14:30"}, "to": {"13:00"}}, http.StatusUnprocessableEntity)
@@ -432,7 +411,7 @@ func TestChronicle(t *testing.T) {
 
 func TestSettingsCaptureAndExport(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	_, fragment := c.do("POST", "/capture", url.Values{"body": {"Why do we forget dreams?\nAsk someone."}}, map[string]string{"HX-Request": "true"})
 	has(t, fragment, "Saved.")
 	has(t, c.get("/thinking", 200), "Why do we forget dreams?")
@@ -470,15 +449,11 @@ func TestSettingsCaptureAndExport(t *testing.T) {
 	if strings.Contains(c.logs.String(), "private words") || strings.Contains(c.logs.String(), "forget dreams") {
 		t.Error("private text reached the logs")
 	}
-	c.post("/logout", nil, 200)
-	if p, _ := c.post("/tasks", url.Values{"title": {"x"}}, 200); p != "/login" {
-		t.Errorf("after signing out: %s", p)
-	}
 }
 
 func TestEmptyPagesRender(t *testing.T) {
 	t.Parallel()
-	c := owner(t)
+	c := newClient(t)
 	for _, p := range []string{"/", "/journal", "/journal/new", "/thinking", "/thinking/new", "/goals", "/goals/new", "/tasks", "/habits", "/chronicle",
 		"/chronicle/year/2026", "/chronicle/day/2026-12-30", "/chronicle/events/new", "/library", "/library/new", "/learning", "/learning/new", "/trash", "/search", "/settings"} {
 		body := c.get(p, 200)

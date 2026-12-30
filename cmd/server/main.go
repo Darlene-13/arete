@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -40,8 +41,12 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	host := ""
+	if cfg.Development {
+		host = "127.0.0.1"
+	}
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              net.JoinHostPort(host, cfg.Port),
 		Handler:           web.New(cfg, log, store, public),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

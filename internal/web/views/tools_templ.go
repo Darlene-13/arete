@@ -347,7 +347,7 @@ func Trash(p Page, items []db.ListTrashRow) templ.Component {
 	})
 }
 
-func Settings(p Page, sessions int64) templ.Component {
+func Settings(p Page) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -368,7 +368,7 @@ func Settings(p Page, sessions int64) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<div class=\"halves\"><section class=\"panel\"><h2 class=\"h3\">You</h2><form class=\"stack\" method=\"post\" action=\"/settings/profile\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<div class=\"narrow\"><section class=\"panel\"><h2 class=\"h3\">You</h2><form class=\"stack\" method=\"post\" action=\"/settings/profile\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -376,7 +376,7 @@ func Settings(p Page, sessions int64) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = input(field{Name: "timezone", Label: "Timezone", Value: p.User.Timezone, Hint: "For example Africa/Nairobi or America/New_York.", Required: true}, nil).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = input(field{Name: "timezone", Label: "Timezone", Value: knownZone(p.User), DetectZone: true, Hint: "For example Africa/Nairobi or America/New_York.", Required: true}, nil).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -384,55 +384,7 @@ func Settings(p Page, sessions int64) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<button class=\"btn\" type=\"submit\">Save</button></form></section><section class=\"panel\"><h2 class=\"h3\">Password</h2><form class=\"stack\" method=\"post\" action=\"/settings/password\"><input type=\"hidden\" name=\"username\" autocomplete=\"username\" value=\"")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		var templ_7745c5c3_Var19 string
-		templ_7745c5c3_Var19, templ_7745c5c3_Err = templruntime.NewAttributeExpression(p.User.Email).Resolve(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/tools.templ`, Line: 83, Col: 85}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var19)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = input(field{Name: "current", Label: "Current password", Type: "password", Autocomplete: "current-password", Required: true}, nil).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = input(field{Name: "next", Label: "New password", Type: "password", Autocomplete: "new-password", Hint: "At least 12 characters. Other devices will be signed out.", Required: true}, nil).Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "<button class=\"btn\" type=\"submit\">Change password</button></form></section></div><section class=\"panel\"><h2 class=\"h3\">Signed-in devices</h2><p>You’re signed in on ")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		var templ_7745c5c3_Var20 string
-		templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(plural(sessions, "device", "devices"))
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/views/tools.templ`, Line: 92, Col: 66}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, ", including this one.</p>")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		if sessions > 1 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<form class=\"actions\" method=\"post\" action=\"/settings/sessions\"><button class=\"btn-quiet\" type=\"submit\">Sign out the others</button></form>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</section><section class=\"panel\"><h2 class=\"h3\">Your data</h2><p>Download everything you’ve recorded: one JSON Lines file for each kind of record, and your journal as Markdown. The file is not encrypted, so keep it somewhere private.</p><p class=\"actions\"><a class=\"btn-quiet\" href=\"/settings/export\">Download everything</a></p></section><section class=\"panel\"><h2 class=\"h3\">Not built yet</h2><p>Opportunities, Vision, Leadership, Wealth, People and the Review Room. Also image uploads, Google Sheets sync, Excel files, Apple Notes export, reminders sent to you, and writing while offline.</p></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<button class=\"btn\" type=\"submit\">Save</button></form></section></div><section class=\"panel\"><h2 class=\"h3\">Your data</h2><p>Download everything you’ve recorded: one JSON Lines file for each kind of record, and your journal as Markdown. The file is not encrypted, so keep it somewhere private.</p><p class=\"actions\"><a class=\"btn-quiet\" href=\"/settings/export\">Download everything</a></p></section><section class=\"panel\"><h2 class=\"h3\">Not built yet</h2><p>Opportunities, Vision, Leadership, Wealth, People and the Review Room. Also image uploads, Google Sheets sync, Excel files, Apple Notes export, reminders sent to you, and writing while offline.</p></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

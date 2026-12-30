@@ -11,12 +11,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/database"
 	"github.com/Darlene-13/arete/internal/database/db"
 	"github.com/Darlene-13/arete/internal/entity"
 	"github.com/Darlene-13/arete/internal/fault"
 	"github.com/Darlene-13/arete/internal/notes"
+	"github.com/Darlene-13/arete/internal/owner"
 )
 
 var (
@@ -131,11 +131,11 @@ func (s *Service) SetReview(ctx context.Context, userID, id uuid.UUID, day *time
 	return fault.Affected(s.store.SetTopicReview(ctx, db.SetTopicReviewParams{ID: id, UserID: userID, NextReview: day}))
 }
 
-func (s *Service) DueForReview(ctx context.Context, u auth.User) ([]db.ListTopicsDueForReviewRow, error) {
+func (s *Service) DueForReview(ctx context.Context, u owner.User) ([]db.ListTopicsDueForReviewRow, error) {
 	return s.store.ListTopicsDueForReview(ctx, db.ListTopicsDueForReviewParams{UserID: u.ID, Today: u.Today()})
 }
 
-func (s *Service) RecordLevel(ctx context.Context, u auth.User, topicID uuid.UUID, level int, evidence, link string, day time.Time) error {
+func (s *Service) RecordLevel(ctx context.Context, u owner.User, topicID uuid.UUID, level int, evidence, link string, day time.Time) error {
 	evidence, link = strings.TrimSpace(evidence), strings.TrimSpace(link)
 	v := fault.Invalid{}
 	v.Add(level < 1 || level > 5, "level", "Choose a level.")
@@ -159,7 +159,7 @@ func (s *Service) DeleteLevel(ctx context.Context, userID, id uuid.UUID) (uuid.U
 	return found(s.store.DeleteTopicLevel(ctx, db.DeleteTopicLevelParams{ID: id, UserID: userID}))
 }
 
-func (s *Service) LogStudy(ctx context.Context, u auth.User, topicID uuid.UUID, day time.Time, minutes int, activity, text string) error {
+func (s *Service) LogStudy(ctx context.Context, u owner.User, topicID uuid.UUID, day time.Time, minutes int, activity, text string) error {
 	text = strings.TrimSpace(text)
 	v := fault.Invalid{}
 	v.Add(day.IsZero(), "day", "Choose a date.")

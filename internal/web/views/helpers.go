@@ -14,7 +14,6 @@ import (
 	"uuid"
 
 	"github.com/Darlene-13/arete"
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/chronicle"
 	"github.com/Darlene-13/arete/internal/civil"
 	"github.com/Darlene-13/arete/internal/database/db"
@@ -22,6 +21,7 @@ import (
 	"github.com/Darlene-13/arete/internal/fault"
 	"github.com/Darlene-13/arete/internal/learning"
 	"github.com/Darlene-13/arete/internal/markdown"
+	"github.com/Darlene-13/arete/internal/owner"
 )
 
 var assetVersion = sync.OnceValue(func() string {
@@ -40,7 +40,7 @@ func asset(name string) string { return "/static/" + name + "?v=" + assetVersion
 
 type Page struct {
 	Title, Nav    string
-	User          auth.User
+	User          owner.User
 	Notice, Alert string
 }
 
@@ -94,9 +94,9 @@ func longDay(d time.Time) string  { return d.Format("Monday, 2 January 2006") }
 func shortDay(d time.Time) string { return d.Format("2 Jan 2006") }
 func dayHref(d time.Time) string  { return "/chronicle/day/" + iso(d) }
 
-func stamp(t time.Time, u auth.User) string { return t.In(u.Loc).Format("2 Jan 2006, 15:04") }
+func stamp(t time.Time, u owner.User) string { return t.In(u.Loc).Format("2 Jan 2006, 15:04") }
 
-func clock(t *time.Time, u auth.User) string {
+func clock(t *time.Time, u owner.User) string {
 	if t == nil {
 		return ""
 	}
@@ -130,15 +130,26 @@ func ownTask(t Task) Task {
 	return t
 }
 
-func Greeting(u auth.User) string {
+func Greeting(u owner.User) string {
+	name := ""
+	if u.DisplayName != "" {
+		name = ", " + u.DisplayName
+	}
 	switch h := time.Now().In(u.Loc).Hour(); {
 	case h >= 5 && h < 12:
-		return "Good morning, " + u.DisplayName
+		return "Good morning" + name
 	case h >= 12 && h < 17:
-		return "Good afternoon, " + u.DisplayName
+		return "Good afternoon" + name
 	default:
-		return "Good evening, " + u.DisplayName
+		return "Good evening" + name
 	}
+}
+
+func knownZone(u owner.User) string {
+	if u.DisplayName == "" {
+		return ""
+	}
+	return u.Timezone
 }
 
 func plural(n int64, one, many string) string {

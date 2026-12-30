@@ -11,11 +11,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/database"
 	"github.com/Darlene-13/arete/internal/database/db"
 	"github.com/Darlene-13/arete/internal/entity"
 	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/owner"
 )
 
 var Statuses = []string{"active", "paused", "achieved", "released"}
@@ -103,7 +103,7 @@ func (s *Service) AddMilestone(ctx context.Context, userID, goalID uuid.UUID, ti
 	return fault.Affected(s.store.AddMilestone(ctx, db.AddMilestoneParams{UserID: userID, GoalID: goalID, Title: title, DueDay: due}))
 }
 
-func owner(id uuid.UUID, err error) (uuid.UUID, error) {
+func ownerOf(id uuid.UUID, err error) (uuid.UUID, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return id, fault.NotFound
 	}
@@ -111,11 +111,11 @@ func owner(id uuid.UUID, err error) (uuid.UUID, error) {
 }
 
 func (s *Service) ToggleMilestone(ctx context.Context, userID, id uuid.UUID) (goalID uuid.UUID, err error) {
-	return owner(s.store.ToggleMilestone(ctx, db.ToggleMilestoneParams{ID: id, UserID: userID}))
+	return ownerOf(s.store.ToggleMilestone(ctx, db.ToggleMilestoneParams{ID: id, UserID: userID}))
 }
 
 func (s *Service) DeleteMilestone(ctx context.Context, userID, id uuid.UUID) (goalID uuid.UUID, err error) {
-	return owner(s.store.DeleteMilestone(ctx, db.DeleteMilestoneParams{ID: id, UserID: userID}))
+	return ownerOf(s.store.DeleteMilestone(ctx, db.DeleteMilestoneParams{ID: id, UserID: userID}))
 }
 
 type TaskInput struct {
@@ -174,13 +174,13 @@ func (s *Service) DoneTasks(ctx context.Context, userID uuid.UUID, goalID *uuid.
 	return s.store.ListDoneTasks(ctx, db.ListDoneTasksParams{UserID: userID, GoalID: goalID})
 }
 
-func (s *Service) TodayTasks(ctx context.Context, u auth.User) ([]db.ListTodayTasksRow, error) {
+func (s *Service) TodayTasks(ctx context.Context, u owner.User) ([]db.ListTodayTasksRow, error) {
 	today := u.Today()
 	start, _ := u.Bounds(today)
 	return s.store.ListTodayTasks(ctx, db.ListTodayTasksParams{UserID: u.ID, Today: today, DayStart: start})
 }
 
-func (s *Service) Deadlines(ctx context.Context, u auth.User, days int) ([]db.ListDeadlinesRow, error) {
+func (s *Service) Deadlines(ctx context.Context, u owner.User, days int) ([]db.ListDeadlinesRow, error) {
 	today := u.Today()
 	return s.store.ListDeadlines(ctx, db.ListDeadlinesParams{UserID: u.ID, FromDay: today, ToDay: today.AddDate(0, 0, days)})
 }
@@ -210,7 +210,7 @@ func (s *Service) Habits(ctx context.Context, userID uuid.UUID, from, to time.Ti
 	return out, nil
 }
 
-func (s *Service) AddHabit(ctx context.Context, u auth.User, name string, goalID *uuid.UUID) error {
+func (s *Service) AddHabit(ctx context.Context, u owner.User, name string, goalID *uuid.UUID) error {
 	name = strings.TrimSpace(name)
 	v := fault.Invalid{}
 	shortText(v, "name", name, "Name the habit.")
@@ -230,7 +230,7 @@ func (s *Service) RenameHabit(ctx context.Context, userID, id uuid.UUID, name st
 	return fault.Affected(s.store.RenameHabit(ctx, db.RenameHabitParams{ID: id, UserID: userID, Name: name}))
 }
 
-func (s *Service) MarkHabit(ctx context.Context, u auth.User, id uuid.UUID, day time.Time, done bool) error {
+func (s *Service) MarkHabit(ctx context.Context, u owner.User, id uuid.UUID, day time.Time, done bool) error {
 	if day.After(u.Today()) {
 		return fault.Invalid{"day": "That day has not happened yet."}
 	}

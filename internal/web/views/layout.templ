@@ -7,7 +7,7 @@ templ head(title string) {
 	<meta name="robots" content="noindex, nofollow"/>
 	<meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0,"selfRequestsOnly":true}'/>
 	<title>{ title } · ARETÉ</title>
-	<link rel="manifest" href="/manifest.webmanifest"/>
+	<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"/>
 	<link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml"/>
 	<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png"/>
 	<link rel="preload" href="/static/fonts/newsreader-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
@@ -77,11 +77,6 @@ templ nav(p Page) {
 					>{ i.Label }</a>
 				</li>
 			}
-			<li>
-				<form method="post" action="/logout">
-					<button type="submit">Sign out</button>
-				</form>
-			</li>
 		</ul>
 	</nav>
 }
@@ -110,49 +105,4 @@ templ errorBody(status int, message string) {
 
 func Error(status int, message string) templ.Component {
 	return Bare("Error", errorBody(status, message))
-}
-
-templ Login(email, next, alert string) {
-	<form method="post" action="/login" class="stack mt-10">
-		if alert != "" {
-			<p class="alert" role="alert">{ alert }</p>
-		}
-		<input type="hidden" name="next" value={ next }/>
-		<label class="field">
-			<span>Email</span>
-			<input class="input" type="email" name="email" value={ email } autocomplete="username" required autofocus?={ email == "" }/>
-		</label>
-		<label class="field">
-			<span>Password</span>
-			<input class="input" type="password" name="password" autocomplete="current-password" required autofocus?={ email != "" }/>
-		</label>
-		<button class="btn" type="submit">Sign in</button>
-	</form>
-}
-
-type SetupForm struct {
-	Email, Name, Timezone string
-	Errors                map[string]string
-	Alert                 string
-}
-
-templ Setup(f SetupForm) {
-	<h1 class="h2 mt-10">Create the owner’s account</h1>
-	<p class="mt-3">ARETÉ belongs to one person. After this, setup closes for good.</p>
-	if f.Alert != "" {
-		<p class="alert mt-6" role="alert">{ f.Alert }</p>
-	}
-	<form method="post" action="/setup" class="stack mt-8">
-		@input(field{Name: "token", Label: "Setup token", Type: "password", Hint: "The SETUP_TOKEN value from your hosting settings.", Required: true, Autocomplete: "off"}, f.Errors)
-		@input(field{Name: "name", Label: "Your name", Value: f.Name, Required: true, Autocomplete: "given-name"}, f.Errors)
-		@input(field{Name: "email", Label: "Email", Type: "email", Value: f.Email, Required: true, Autocomplete: "username"}, f.Errors)
-		@input(field{Name: "password", Label: "Password", Type: "password", Hint: "At least 12 characters.", Required: true, Autocomplete: "new-password"}, f.Errors)
-		@input(field{Name: "timezone", Label: "Timezone", Value: f.Timezone, Hint: "Decides when your day begins and ends.", Required: true, DetectZone: true}, f.Errors)
-		<button class="btn" type="submit">Create account</button>
-	</form>
-}
-
-templ SetupUnavailable(message string) {
-	<h1 class="h2 mt-10">Setup isn’t ready</h1>
-	<p class="mt-3">{ message }</p>
 }

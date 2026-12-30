@@ -7,14 +7,12 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
 	"github.com/a-h/templ"
 	"github.com/gin-gonic/gin"
 
-	"github.com/Darlene-13/arete/internal/auth"
 	"github.com/Darlene-13/arete/internal/chronicle"
 	"github.com/Darlene-13/arete/internal/config"
 	"github.com/Darlene-13/arete/internal/database"
@@ -26,13 +24,14 @@ import (
 	"github.com/Darlene-13/arete/internal/learning"
 	"github.com/Darlene-13/arete/internal/library"
 	"github.com/Darlene-13/arete/internal/notes"
+	"github.com/Darlene-13/arete/internal/owner"
 	"github.com/Darlene-13/arete/internal/web/views"
 )
 
 type App struct {
 	cfg       config.Config
 	log       *slog.Logger
-	auth      *auth.Service
+	owner     *owner.Service
 	entities  *entity.Service
 	journal   *journal.Service
 	notes     *notes.Service
@@ -45,7 +44,7 @@ type App struct {
 
 func New(cfg config.Config, log *slog.Logger, store *database.Store, public fs.FS) http.Handler {
 	a := &App{cfg: cfg, log: log,
-		auth: auth.New(store, cfg.SetupToken), entities: entity.New(store), journal: journal.New(store), notes: notes.New(store),
+		owner: owner.New(store), entities: entity.New(store), journal: journal.New(store), notes: notes.New(store),
 		goals: goals.New(store), chronicle: chronicle.New(store), library: library.New(store), learning: learning.New(store), export: export.New(store)}
 
 	guard := http.NewCrossOriginProtection()
@@ -66,13 +65,8 @@ func (a *App) routes(public fs.FS) *gin.Engine {
 	})
 
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "ok") })
-	r.GET("/login", a.h(a.loginForm))
-	r.POST("/login", a.h(a.login))
-	r.GET("/setup", a.h(a.setupForm))
-	r.POST("/setup", a.h(a.setup))
 
-	p := r.Group("/", a.requireOwner)
-	p.POST("/logout", a.h(a.logout))
+	p := r.Group("/", a.loadOwner)
 	p.GET("/", a.h(a.home))
 
 	p.GET("/journal", a.h(a.journalList))
@@ -164,8 +158,6 @@ func (a *App) routes(public fs.FS) *gin.Engine {
 
 	p.GET("/settings", a.h(a.settings))
 	p.POST("/settings/profile", a.h(a.settingsProfile))
-	p.POST("/settings/password", a.h(a.settingsPassword))
-	p.POST("/settings/sessions", a.h(a.settingsSessions))
 	p.GET("/settings/export", a.h(a.settingsExport))
 
 	return r
@@ -233,60 +225,17 @@ func (a *App) public(files fs.FS) gin.HandlerFunc {
 	}
 }
 
-func (a *App) cookieName() string {
-	if a.cfg.Development {
-		return "arete_session"
-	}
-	return "__Host-arete_session"
-}
-
-func (a *App) setSession(c *gin.Context, token string, maxAge int) {
-	http.SetCookie(c.Writer, &http.Cookie{Name: a.cookieName(), Value: token, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: !a.cfg.Development, SameSite: http.SameSiteLaxMode})
-}
-
-func (a *App) sessionToken(c *gin.Context) string {
-	ck, err := c.Request.Cookie(a.cookieName())
+func (a *App) loadOwner(c *gin.Context) {
+	u, err := a.owner.Current(c.Request.Context())
 	if err != nil {
-		return ""
-	}
-	return ck.Value
-}
-
-func (a *App) requireOwner(c *gin.Context) {
-	u, err := a.auth.Authenticate(c.Request.Context(), a.sessionToken(c))
-	if err == nil {
-		c.Set("user", u)
-		return
-	}
-	c.Abort()
-	if !errors.Is(err, fault.NotFound) {
+		c.Abort()
 		a.fail(c, err)
 		return
 	}
-	switch {
-	case wantsJSON(c):
-		c.JSON(http.StatusUnauthorized, gin.H{"message": "You have been signed out."})
-	case isHTMX(c):
-		c.Header("HX-Redirect", "/login")
-		c.Status(http.StatusUnauthorized)
-	case c.Request.Method == http.MethodGet && c.Request.URL.Path != "/":
-		c.Redirect(http.StatusSeeOther, "/login?next="+url.QueryEscape(c.Request.URL.RequestURI()))
-	default:
-		c.Redirect(http.StatusSeeOther, "/login")
-	}
+	c.Set("user", u)
 }
 
-func user(c *gin.Context) auth.User { return c.MustGet("user").(auth.User) }
-
-func (a *App) clientIP(c *gin.Context) string {
-	if a.cfg.ClientIPHeader != "" {
-		if ip, _, _ := strings.Cut(c.GetHeader(a.cfg.ClientIPHeader), ","); ip != "" {
-			return strings.TrimSpace(ip)
-		}
-	}
-	return c.RemoteIP()
-}
+func user(c *gin.Context) owner.User { return c.MustGet("user").(owner.User) }
 
 func isHTMX(c *gin.Context) bool { return c.GetHeader("HX-Request") == "true" }
 

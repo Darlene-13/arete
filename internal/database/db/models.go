@@ -10,13 +10,6 @@ import (
 	"uuid"
 )
 
-type AuthEvent struct {
-	ID         uuid.UUID
-	UserID     *uuid.UUID
-	Event      string
-	OccurredAt time.Time
-}
-
 type Book struct {
 	ID           uuid.UUID
 	Kind         string
@@ -133,13 +126,6 @@ type Link struct {
 	CreatedAt time.Time
 }
 
-type LoginThrottle struct {
-	Key          string
-	WindowStart  time.Time
-	Failures     int32
-	BlockedUntil *time.Time
-}
-
 type Milestone struct {
 	ID        uuid.UUID
 	GoalID    uuid.UUID
@@ -164,15 +150,6 @@ type ReadingSession struct {
 	Day     time.Time
 	EndPage *int32
 	Minutes *int32
-}
-
-type Session struct {
-	TokenHash  []byte
-	UserID     uuid.UUID
-	CreatedAt  time.Time
-	LastSeenAt time.Time
-	ExpiresAt  time.Time
-	UserAgent  *string
 }
 
 type StudySession struct {
@@ -219,12 +196,10 @@ type TopicLevel struct {
 }
 
 type User struct {
-	ID           uuid.UUID
-	Email        string
-	PasswordHash string
-	DisplayName  string
-	Timezone     string
-	DayStartsAt  int16
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID          uuid.UUID
+	DisplayName string
+	Timezone    string
+	DayStartsAt int16
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }

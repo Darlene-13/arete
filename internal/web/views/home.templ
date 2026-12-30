@@ -25,6 +25,9 @@ type HomeData struct {
 }
 
 templ Home(d HomeData) {
+	if d.Page.User.DisplayName == "" {
+		<p class="notice">Start by <a href="/settings">setting your name and timezone</a>, so each day begins and ends when yours does.</p>
+	}
 	<header class="masthead">
 		<p class="masthead-day" aria-hidden="true">{ d.Today.Format("2") }</p>
 		<div class="masthead-text">

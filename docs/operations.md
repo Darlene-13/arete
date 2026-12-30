@@ -24,14 +24,6 @@ pg_restore --no-owner --no-acl --exit-on-error --single-transaction \
 
 Then change `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in Vercel and redeploy.
 
-## Forgotten password
-
-```sh
-DATABASE_URL='postgresql://...' go run ./cmd/admin reset-password you@example.com
-```
-
-It asks for the new password and signs out every device.
-
 ## When a deployment fails
 
 Read the build log for the line starting `migrate:`.
@@ -44,4 +36,4 @@ Read the build log for the line starting `migrate:`.
 
 ## Logs
 
-Logs hold route patterns, status codes and error types. They never hold titles, text, search terms or passwords. Vercel's free plan keeps them for about an hour.
+Logs hold route patterns, status codes and error types. They never hold titles, text, or search terms. Vercel's free plan keeps them for about an hour.

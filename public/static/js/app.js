@@ -85,9 +85,6 @@ function startEditor(form) {
       conflict.hidden = false;
       conflict.scrollIntoView({ block: "center" });
       show("Not saved");
-    } else if (res.status === 401) {
-      show("Not saved: you’ve been signed out. Sign in from another tab and this will save.");
-      later(10000);
     } else if (res.status >= 500) {
       show("Not saved. Trying again…");
       later(5000);
