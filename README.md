@@ -25,9 +25,10 @@ Every production deployment compiles the app, applies any new migrations, and on
 Needs Go 1.27, Docker and `make`.
 
 ```sh
-cp .env.example .env
-make db migrate run      # http://localhost:3000, setup token is in .env
+make local      # http://localhost:3000
 ```
+
+The setup token is `local-setup-token`. This uses a local database and ignores `.env`, so it never touches your live data. `make migrate` and `make run` do read `.env`; quote any value there that contains `&`.
 
 | Command | Does |
 | --- | --- |
