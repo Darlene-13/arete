@@ -27,3 +27,35 @@ Each entry records what was chosen and what would change it.
 **Forward-only migrations.** Each file is applied in one transaction. There are no down files: undoing a change to real data is a new migration, or a restore. Files must not contain `BEGIN` or `COMMIT`.
 
 **Migrations must suit the old code too.** They run while the previous version is still serving, so remove a column only in a deployment after the one that stopped using it.
+
+## How a request flows
+
+```mermaid
+flowchart LR
+    browser["Browser"] --> router["router<br/>URL to handler"]
+    router --> middleware["middleware<br/>headers, origin check, owner"]
+    middleware --> handlers["handlers<br/>read the form, choose the page"]
+    handlers --> models["models<br/>rules and saving"]
+    models --> postgres[("postgres<br/>typed queries")]
+    handlers --> templates["templates<br/>HTML"]
+```
+
+Every feature follows the same path, and `goals` is a good one to copy:
+
+1. **Route** in `internal/router/router.go`.
+2. **Handler** in `internal/handlers/goals.go`. It reads the form and picks the page. It holds no rules and no SQL.
+3. **Model** in `internal/models/goals.go`. It checks the rules and saves.
+4. **Query** in `internal/postgres/queries/goals.sql`, compiled to Go by `make generate`.
+5. **Page** in `internal/templates/goals.templ`.
+
+| Folder | Holds |
+| --- | --- |
+| `cmd/server`, `cmd/migrate` | The two programs |
+| `internal/env`, `internal/config` | Environment variables, and the settings built from them |
+| `internal/router`, `internal/middleware`, `internal/handlers` | Everything about HTTP |
+| `internal/models` | One file per feature: rules and saving |
+| `internal/postgres`, `internal/migrations` | Connection, queries, schema changes |
+| `internal/templates` | Pages |
+| `internal/civil`, `internal/fault`, `internal/markdown` | Dates, errors, safe text formatting |
+| `internal/testsupport` | A fresh database for each test |
+| `public`, `web` | Files served as they are, and the stylesheet's source |

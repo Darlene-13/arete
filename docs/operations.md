@@ -1,5 +1,22 @@
 # Operations
 
+## Put it online (Vercel and Neon)
+
+1. **Database.** Create a [Neon](https://neon.com) project: Postgres 18, region **AWS US East 1 (N. Virginia)**, to sit beside Vercel's `iad1`.
+2. **Import** this repository in Vercel. `vercel.json` already holds the build settings; change nothing.
+3. **Environment variables.** Add these for the **Production** environment only, so preview deployments can never reach your real data:
+
+   | Name | Value |
+   | --- | --- |
+   | `DATABASE_URL` | Neon's *pooled* connection string (the host contains `-pooler`) |
+   | `DATABASE_URL_UNPOOLED` | Neon's *direct* connection string, used for migrations |
+
+4. **Lock the site before writing anything.** In Vercel open the project's Settings, Deployment Protection, turn on **Vercel Authentication** and choose **All Deployments**. The default, Standard Protection, leaves the live address open to everyone. ARETÉ has no login of its own, so this setting is the only thing keeping your journal private.
+5. **Deploy**, then open the address in a private browser window. It must ask you to log in to Vercel. If it shows ARETÉ, step 4 is not done.
+6. Open **Settings** in ARETÉ and enter your name and timezone.
+
+Every production deployment compiles the app, applies any new migrations, and only then goes live. If either step fails, the deployment fails and the version already online stays up. Previews never migrate.
+
 ## Backups
 
 Neon's free plan keeps only a few hours of restore history and makes no scheduled backups, so make your own. Two kinds, for two purposes:
