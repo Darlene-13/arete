@@ -145,6 +145,36 @@
   .focus .wordmark { color: var(--ink); }
   .focus-line { font-size: 1.125rem; text-align: right; }
   .focus-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 1.5rem 1rem; text-align: center; min-width: 0; }
+  .focus-stage { container-type: inline-size; }
+  .focus-todo { display: none; flex-direction: column; gap: .75rem; padding: 1.25rem; color: var(--ink); background: var(--glass); border: 1px solid var(--edge); border-radius: 1.5rem; }
+  .focus-todo:focus { outline: none; }
+  [data-todo="open"]:not([data-view="ambient"]) .focus-todo { display: flex; }
+  .focus-todo header { display: flex; justify-content: space-between; align-items: center; }
+  .focus-todo button { flex: none; min-height: 2rem; padding: 0 .875rem; border: 1px solid var(--edge); border-radius: 99px; font-size: .875rem; font-weight: 500; }
+  .focus-todo button:hover { background: var(--edge); }
+  .focus-todo form { display: flex; gap: .5rem; }
+  .focus-todo form label { flex: 1; min-width: 0; }
+  .focus-todo form input { width: 100%; min-height: 2.75rem; padding: 0 1rem; color: var(--ink); background: transparent; border: 1px solid var(--quiet); border-radius: 99px; }
+  .focus-todo form input::placeholder { color: var(--quiet); opacity: 1; }
+  .focus-todo form button { min-height: 2.75rem; padding: 0 1.125rem; background: var(--ink); color: light-dark(#fdfaf4, #2b1d16); font-weight: 600; }
+  .focus-todo form button:hover { background: var(--ink); }
+  .focus-todo-note { font-size: .875rem; }
+  .focus-todo-note:empty { display: none; }
+  .focus-todo-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  .focus-todo-list h3 { margin: .875rem 0 .125rem; font-size: .875rem; font-weight: 600; color: var(--quiet); }
+  .focus-todo-list > datalist + h3 { margin-top: 0; }
+  .focus-todo-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; padding: .375rem 0; }
+  .focus-todo-list label { display: flex; gap: .625rem; min-width: 0; padding-top: .25rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .focus-todo-list label > span { min-width: 0; }
+  .focus-todo-list input { flex: none; width: 1.125rem; height: 1.125rem; margin-top: .125rem; }
+  .focus-todo-list small { display: block; font-size: .8125rem; color: var(--quiet); }
+  .focus-todo-list :checked + span { color: var(--quiet); text-decoration: line-through; }
+  .focus-todo > a { font-size: .875rem; color: var(--quiet); }
+  @media (min-width: 64rem) {
+    .focus-todo { position: fixed; left: 2.5rem; top: 5.5rem; bottom: 6.5rem; width: 21rem; }
+    [data-todo="open"]:not([data-view="ambient"]) .focus-stage { margin-left: 23.5rem; }
+  }
+  @media (max-width: 63.99rem) { .focus-todo { position: fixed; inset: 0; z-index: 5; border: 0; border-radius: 0; background: light-dark(#fdfaf4, #241811); padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); } }
   .focus-hello { font-weight: 600; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1.2; }
   .focus-ask { display: flex; flex-direction: column; align-items: center; width: min(34rem, 100%); }
   .focus-ask input { font-weight: 500; width: 100%; min-height: 3rem; text-align: center; font-size: clamp(1.25rem, 2.6vw, 1.75rem); color: var(--ink); background: transparent; border-bottom: 1px solid var(--edge); }
@@ -160,13 +190,13 @@
   .focus-rounds i.on { background: var(--glow); border-color: var(--glow); }
   .focus-date, .focus-note { color: var(--quiet); }
   .focus-note { min-height: 1.5rem; color: var(--ink); }
-  .face { --size: clamp(6rem, 21vw, 15rem); max-width: 100%; }
-  .face:has(.face-long) { --size: clamp(4rem, 14vw, 10rem); }
+  .face { --size: clamp(6rem, 21cqw, 15rem); max-width: 100%; }
+  .face:has(.face-long) { --size: clamp(4rem, 14cqw, 10rem); }
   .face-digits { display: flex; align-items: center; justify-content: center; }
   .face-week, .face-under { display: none; }
   [data-face="flip"] .face-digits { gap: calc(var(--size) * .09); }
   [data-face="flip"] .face-colon { display: none; }
-  [data-face="flip"] .face-group { position: relative; display: block; min-width: calc(var(--size) * 1.14); height: var(--size); padding: 0 calc(var(--size) * .1); perspective: 40rem; font-size: calc(var(--size) * .78); font-weight: 700; font-variant-numeric: tabular-nums; }
+  [data-face="flip"] .face-group { position: relative; display: block; min-width: calc(var(--size) * 1.14); height: var(--size); padding: 0 calc(var(--size) * .1); perspective: 40rem; font-size: calc(var(--size) * .72); font-weight: 700; letter-spacing: .04em; text-indent: .04em; }
   .flip-half { position: absolute; inset: 0 0 50%; overflow: hidden; background: var(--card); border-radius: 1.25rem 1.25rem 0 0; }
   .flip-half > span { position: absolute; inset: 0 0 auto; height: var(--size); line-height: var(--size); }
   .flip-bottom { inset: calc(50% + 1px) 0 0; border-radius: 0 0 1.25rem 1.25rem; }
@@ -196,8 +226,8 @@
   .face-under span:last-child small { align-self: flex-start; }
   [data-scene="cream"] .face-digits, [data-scene="cream"] .face-week .on, [data-scene="cream"] .face-under { filter: none !important; }
   .focus-root:not([data-view="home"]) .focus-hello, .focus-root:not([data-view="focus"]) :is(.focus-ask, .focus-phases, .focus-rounds, .focus-controls), .focus-root[data-view="focus"] .focus-date, [data-face="digital"] .focus-date { display: none; }
-  [data-view="ambient"] .face { --size: clamp(6.5rem, 26vw, 24rem); }
-  [data-view="ambient"] .face:has(.face-long) { --size: clamp(4rem, 17vw, 16rem); }
+  [data-view="ambient"] .face { --size: clamp(6.5rem, 26cqw, 24rem); }
+  [data-view="ambient"] .face:has(.face-long) { --size: clamp(4rem, 17cqw, 16rem); }
   .focus-top, .focus-bar { transition: opacity .6s; }
   .focus-idle[data-view="ambient"] :is(.focus-top, .focus-bar), .focus-idle[data-running="true"][data-view="focus"] :is(.focus-top, .focus-bar) { opacity: .12; }
   .focus-idle[data-view="ambient"] { cursor: none; }
@@ -235,8 +265,8 @@
     .focus-line { font-size: 1rem; }
     .focus-bar { justify-content: center; gap: .5rem; }
     .focus-pill > * { padding: 0 .75rem; font-size: .875rem; min-height: 2.75rem; }
-    [data-face="digital"] .face { --size: clamp(4.5rem, 21vw, 9rem); }
-    [data-face="digital"] .face:has(.face-long) { --size: 13.5vw; }
+    [data-face="digital"] .face { --size: clamp(4.5rem, 21cqw, 9rem); }
+    [data-face="digital"] .face:has(.face-long) { --size: 13.5cqw; }
   }
   @media (max-height: 34rem) { .focus-stage { gap: .625rem; } .face { --size: 6rem !important; } }
 

@@ -14,16 +14,31 @@ templ Focus(d FocusData) {
 				<a class="wordmark" href="/command-centre" aria-label="ARETÉ, back to Command Centre">ARETÉ</a>
 				<p class="focus-line">{ d.line() }</p>
 			</header>
+			<aside class="focus-todo" id="focus-todo" aria-labelledby="focus-todo-title" tabindex="-1">
+				<header>
+					<h2 class="h3" id="focus-todo-title">To-do</h2>
+					<button type="button" id="focus-todo-close">Hide</button>
+				</header>
+				<form id="focus-add">
+					<input type="hidden" name="quick" value="1"/>
+					<input type="hidden" name="today" value="1"/>
+					<label>
+						<span class="sr-only">Add a task</span>
+						<input name="title" required maxlength="300" placeholder="Add a task" autocomplete="off"/>
+					</label>
+					<button type="submit">Add</button>
+				</form>
+				<p class="focus-todo-note" id="focus-todo-note" role="status"></p>
+				<div class="focus-todo-list" id="focus-todo-list">
+					@FocusTasks(d)
+				</div>
+				<a href="/tasks">Open the full to-do list</a>
+			</aside>
 			<main class="focus-stage">
 				<h1 class="focus-hello">{ Greeting(d.User) }.</h1>
 				<div class="focus-ask">
 					<label class="sr-only" for="focus-label">What do you want to focus on?</label>
 					<input id="focus-label" type="text" maxlength="200" list="focus-tasks" placeholder="What do you want to focus on?" autocomplete="off"/>
-					<datalist id="focus-tasks">
-						for _, t := range d.tasks() {
-							<option value={ t.Title } data-id={ t.ID.String() }></option>
-						}
-					</datalist>
 					<button id="focus-tick" type="button" hidden>Tick off this task</button>
 				</div>
 				<div class="focus-phases" role="group" aria-label="Timer">
@@ -56,7 +71,7 @@ templ Focus(d FocusData) {
 			</main>
 			<footer class="focus-bar">
 				<div class="focus-pill">
-					<a href="/tasks">To-do</a>
+					<button type="button" id="focus-todo-open" aria-controls="focus-todo" aria-expanded="false">To-do</button>
 					<a href="/focus/record">Focus record</a>
 				</div>
 				<div class="focus-pill" role="group" aria-label="View">
@@ -73,6 +88,42 @@ templ Focus(d FocusData) {
 			@focusSettings()
 		</body>
 	</html>
+}
+
+templ FocusTasks(d FocusData) {
+	<datalist id="focus-tasks">
+		for _, g := range d.groups() {
+			for _, t := range g.Tasks {
+				if t.CompletedAt == nil {
+					<option value={ t.Title } data-id={ t.ID.String() }></option>
+				}
+			}
+		}
+	</datalist>
+	if len(d.groups()) == 0 {
+		<p>Nothing on your list. Add something above.</p>
+	}
+	for _, g := range d.groups() {
+		<h3>{ g.Name }</h3>
+		<ul>
+			for _, t := range g.Tasks {
+				<li>
+					<label>
+						<input type="checkbox" data-tick={ t.ID.String() } checked?={ t.CompletedAt != nil }/>
+						<span>
+							{ t.Title }
+							if t.CompletedAt == nil && t.DueDay != nil {
+								<small>{ dueText(t, d.Today) }</small>
+							}
+						</span>
+					</label>
+					if t.CompletedAt == nil {
+						<button type="button" data-focus-on={ t.Title } aria-label={ "Focus on " + t.Title }>Focus</button>
+					}
+				</li>
+			}
+		</ul>
+	}
 }
 
 templ focusChoices(name, legend string, choices []focusChoice) {

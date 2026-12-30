@@ -2,7 +2,7 @@
 
 (() => {
   const root = document.documentElement;
-  const defaults = { face: "flip", glow: "amber", scene: "espresso", sound: "off", hour12: false, seconds: false, focusMinutes: 25, shortMinutes: 5, longMinutes: 15, rounds: 4, auto: false, chime: true, view: "home" };
+  const defaults = { face: "flip", glow: "amber", scene: "espresso", sound: "off", hour12: false, seconds: false, focusMinutes: 25, shortMinutes: 5, longMinutes: 15, rounds: 4, auto: false, chime: true, view: "home", todo: true };
   const limits = { focusMinutes: 180, shortMinutes: 60, longMinutes: 120, rounds: 8 };
   const names = { focus: "Focus", short: "Short break", long: "Long break" };
 
@@ -20,6 +20,8 @@
     root.dataset.face = options.face;
     root.dataset.view = options.view;
   }
+  const wide = matchMedia("(min-width: 64rem)");
+  root.dataset.todo = wide.matches && options.todo ? "open" : "closed";
   dress();
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -351,15 +353,70 @@
       keep();
       $("focus-tick").hidden = !matched();
     });
+    const list = $("focus-todo-list"), adding = $("focus-add"), told = $("focus-todo-note");
+    async function post(path, fields) {
+      const res = await fetch(path, { method: "POST", headers: { "HX-Request": "true" }, body: new URLSearchParams(fields) });
+      if (!res.ok) throw new Error(res.status === 422 ? await res.text() : "");
+      return decodeURIComponent(res.headers.get("X-Notice") || "Saved.");
+    }
+    async function relist() {
+      const res = await fetch("/focus/tasks");
+      if (!res.ok) throw new Error("");
+      list.innerHTML = await res.text();
+      press();
+    }
+    async function change(action, failed) {
+      try { told.textContent = await action(); } catch (e) { told.textContent = e.message && !(e instanceof TypeError) ? e.message : failed; return false; }
+      try { await relist(); } catch { told.textContent += " Reload to see the latest list."; }
+      return true;
+    }
+    function todo(open) {
+      root.dataset.todo = open ? "open" : "closed";
+      $("focus-todo-open").setAttribute("aria-expanded", String(open));
+      if (wide.matches) { options.todo = open; write("arete-focus-options", options); }
+    }
+    todo(root.dataset.todo === "open");
+    wide.addEventListener("change", () => todo(wide.matches && options.todo));
+    $("focus-todo-open").addEventListener("click", () => {
+      const open = options.view === "ambient" || root.dataset.todo !== "open";
+      if (options.view === "ambient") show("home");
+      todo(open);
+      if (open) $("focus-todo").focus();
+    });
+    const hide = () => { todo(false); $("focus-todo-open").focus(); };
+    $("focus-todo-close").addEventListener("click", hide);
+    $("focus-todo").addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+    adding.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const button = adding.querySelector("button");
+      if (button.disabled) return;
+      button.disabled = true;
+      if (await change(() => post("/tasks", new FormData(adding)), "That wasn’t added. Check your connection and try again.")) adding.reset();
+      button.disabled = false;
+    });
+    list.addEventListener("change", async ({ target }) => {
+      if (!target.dataset.tick) return;
+      target.disabled = true;
+      const saved = await change(() => post(`/tasks/${target.dataset.tick}/done`, { done: target.checked ? "1" : "0" }), "That wasn’t saved. Check your connection and try again.");
+      if (!saved) target.checked = !target.checked;
+      target.disabled = false;
+    });
+    list.addEventListener("click", ({ target }) => {
+      if (!target.dataset.focusOn) return;
+      label.value = target.dataset.focusOn;
+      label.dispatchEvent(new Event("input"));
+      if (!wide.matches) todo(false);
+      show("focus");
+      $("focus-start").focus();
+    });
     $("focus-tick").addEventListener("click", async () => {
       const task = matched();
       if (!task) return;
       try {
-        const res = await fetch(`/tasks/${task.dataset.id}/done`, { method: "POST", headers: { "HX-Request": "true" }, body: new URLSearchParams({ done: "1" }) });
-        if (!res.ok) throw new Error("not saved");
-        note.textContent = decodeURIComponent(res.headers.get("X-Notice") || "Done.");
+        note.textContent = await post(`/tasks/${task.dataset.id}/done`, { done: "1" });
         task.remove();
         $("focus-tick").hidden = true;
+        relist().catch(() => {});
       } catch {
         note.textContent = "That task couldn’t be ticked off. Try again.";
       }

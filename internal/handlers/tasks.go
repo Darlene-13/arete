@@ -78,7 +78,7 @@ func (h *Handlers) TaskAddHandler(c *gin.Context) error {
 	if f.text("quick") == "1" {
 		in = withQuick(in, today)
 	}
-	if f.text("today") == "1" {
+	if f.text("today") == "1" && in.Due == nil {
 		in.Priority = &today
 	}
 	saved, err := h.goals.AddTask(c.Request.Context(), u, in)
@@ -86,7 +86,11 @@ func (h *Handlers) TaskAddHandler(c *gin.Context) error {
 		return err
 	}
 	if f.text("quick") == "1" {
-		h.flash(c, templates.TaskAdded(saved, today), "")
+		if notice := templates.TaskAdded(saved, today); isHTMX(c) {
+			c.Header("X-Notice", url.PathEscape(notice))
+		} else {
+			h.flash(c, notice, "")
+		}
 	}
 	return h.done(c, "/tasks")
 }

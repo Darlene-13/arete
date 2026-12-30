@@ -12,9 +12,10 @@ import (
 	"github.com/Darlene-13/arete/internal/templates"
 )
 
-func (h *Handlers) FocusHandler(c *gin.Context) error {
+func (h *Handlers) focusData(c *gin.Context) (templates.FocusData, error) {
 	ctx, u := c.Request.Context(), middleware.Owner(c)
 	d := templates.FocusData{User: u, Today: u.Today()}
+	start, _ := u.Bounds(d.Today)
 	err := all(
 		func() (err error) { d.Seconds, err = h.focus.Today(ctx, u); return err },
 		func() error {
@@ -22,7 +23,25 @@ func (h *Handlers) FocusHandler(c *gin.Context) error {
 			d.Plan = models.PlanTasks(open, d.Today)
 			return err
 		},
+		func() (err error) {
+			d.Done, _, err = h.goals.DoneTasks(ctx, u.ID, models.DoneFilter{Since: &start})
+			return err
+		},
 	)
+	return d, err
+}
+
+func (h *Handlers) FocusTasksHandler(c *gin.Context) error {
+	d, err := h.focusData(c)
+	if err != nil {
+		return err
+	}
+	h.page(c, http.StatusOK, templates.FocusTasks(d))
+	return nil
+}
+
+func (h *Handlers) FocusHandler(c *gin.Context) error {
+	d, err := h.focusData(c)
 	if err != nil {
 		return err
 	}

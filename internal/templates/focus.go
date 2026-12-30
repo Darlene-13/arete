@@ -11,14 +11,21 @@ type FocusData struct {
 	Today   time.Time
 	Seconds int
 	Plan    models.TaskPlan
+	Done    []models.Task
 }
 
-func (d FocusData) tasks() []models.Task {
-	var out []models.Task
-	for _, list := range [][]models.Task{d.Plan.Today, d.Plan.Overdue, d.Plan.Upcoming, d.Plan.Anytime} {
-		out = append(out, list...)
+type focusGroup struct {
+	Name  string
+	Tasks []models.Task
+}
+
+func (d FocusData) groups() (out []focusGroup) {
+	for _, g := range []focusGroup{{"Overdue", d.Plan.Overdue}, {"Today", d.Plan.Today}, {"Anytime", d.Plan.Anytime}, {"Upcoming", d.Plan.Upcoming}, {"Done today", d.Done}} {
+		if len(g.Tasks) > 0 {
+			out = append(out, g)
+		}
 	}
-	return out[:min(50, len(out))]
+	return out
 }
 
 func (d FocusData) line() string { return footerWords[d.Today.YearDay()%len(footerWords)].Word }
