@@ -1,0 +1,131 @@
+package views
+
+import (
+	"github.com/Darlene-13/arete/internal/database/db"
+	"github.com/Darlene-13/arete/internal/fault"
+	"github.com/Darlene-13/arete/internal/notes"
+)
+
+type NoteListData struct {
+	Page  int
+	More  bool
+	Type  string
+	Notes []db.ListNotesRow
+	Tags  []db.ListTagsInUseRow
+}
+
+templ NoteList(d NoteListData) {
+	@heading("Thinker’s Room", "Ideas, questions, quotes and arguments that don’t belong to a particular day.") {
+		<a class="btn" href="/thinking/new">New note</a>
+	}
+	<nav class="tabs" aria-label="Kinds of note">
+		<a
+			href="/thinking"
+			if d.Type == "" {
+				aria-current="page"
+			}
+		>All</a>
+		for _, t := range notes.Types {
+			<a
+				href={ templ.SafeURL("/thinking?type=" + t) }
+				if d.Type == t {
+					aria-current="page"
+				}
+			>{ label(t) }</a>
+		}
+	</nav>
+	if len(d.Notes) == 0 {
+		<div class="blank">
+			<p class="blank-line">Nothing here yet.</p>
+			<p>Quick captures from the Command Centre arrive here too, ready to be sorted when you have time.</p>
+		</div>
+	}
+	<div class="entries">
+		for _, n := range d.Notes {
+			<article class="entry-card">
+				<p class="meta">{ label(n.NoteType) }</p>
+				<h3 class="entry-title"><a href={ templ.SafeURL("/thinking/" + n.ID.String()) }>{ titleOr(n.Title, "Untitled") }</a></h3>
+				if x := excerpt(n.Excerpt, 180); x != n.Title {
+					<p class="entry-excerpt">{ x }</p>
+				}
+			</article>
+		}
+	</div>
+	@pager(d.Page, d.More, "/thinking?type="+d.Type+"&")
+	if len(d.Tags) > 0 {
+		<section class="panel" aria-labelledby="tags-title">
+			<h2 class="h3" id="tags-title">Tags across ARETÉ</h2>
+			<ul class="tags">
+				for _, t := range d.Tags {
+					<li><a href={ templ.SafeURL("/search?tag=" + queryEscape(t.Name)) }>{ t.Name } <span class="meta">{ num(int(t.Uses)) }</span></a></li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+type NoteForm struct {
+	Action string
+	In     notes.Input
+	Tags   string
+	About  string
+	Alert  string
+	Errors fault.Invalid
+	Cancel string
+}
+
+templ NoteEditor(f NoteForm) {
+	<form class="stack narrow" method="post" action={ templ.SafeURL(f.Action) }>
+		if f.In.Version == 0 {
+			<h1 class="h1">New note</h1>
+		} else {
+			<h1 class="h1">Edit note</h1>
+		}
+		@formAlert(f.Alert)
+		<input type="hidden" name="version" value={ num(int(f.In.Version)) }/>
+		<input type="hidden" name="about" value={ f.About }/>
+		@textarea("body", "Note", f.In.Body, 10, "Markdown works here.", f.Errors)
+		@input(field{Name: "title", Label: "Title", Value: f.In.Title, Hint: "Leave empty to use the first line."}, f.Errors)
+		<div class="pair">
+			@choose("type", "Kind", f.In.Type, notes.Types)
+			@input(field{Name: "tags", Label: "Tags", Value: f.Tags, Hint: "Separate with commas.", Autocomplete: "off"}, f.Errors)
+		</div>
+		<div class="pair">
+			@input(field{Name: "source", Label: "Source link", Type: "url", Value: f.In.Source, Placeholder: "https://"}, f.Errors)
+			@input(field{Name: "locator", Label: "Page or location", Value: f.In.Locator}, f.Errors)
+		</div>
+		<div class="actions">
+			<button class="btn" type="submit">Save note</button>
+			<a class="btn-quiet" href={ templ.SafeURL(f.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}
+
+templ NoteRead(p Page, n notes.Note, tags []string, linked []db.ListLinkedRow) {
+	<article class="reading">
+		<header class="reading-head">
+			<p class="meta">{ label(n.NoteType) }</p>
+			<h1 class="h1">{ titleOr(n.Title, "Untitled") }</h1>
+			@tagLine(tags)
+		</header>
+		<div class="prose">
+			@md(n.BodyMd)
+		</div>
+		if n.SourceUrl != nil || n.Locator != nil {
+			<p class="meta">
+				if n.SourceUrl != nil {
+					<a href={ templ.URL(*n.SourceUrl) } rel="noopener noreferrer" target="_blank">{ *n.SourceUrl }</a>
+				}
+				if n.Locator != nil {
+					<span>{ *n.Locator }</span>
+				}
+			</p>
+		}
+		<footer class="actions">
+			<a class="btn" href={ templ.SafeURL("/thinking/" + n.ID.String() + "/edit") }>Edit</a>
+			@trashButton(n.ID, "note")
+		</footer>
+		<p class="meta">Written { stamp(n.CreatedAt, p.User) }</p>
+	</article>
+	@Connections(n.ID, linked)
+}
