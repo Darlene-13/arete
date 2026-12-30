@@ -150,11 +150,13 @@ templ pager(page int, more bool, base string) {
 }
 
 templ Connections(id uuid.UUID, linked []db.ListLinkedRow) {
-	<section class="panel" id="connections" aria-labelledby="connections-title">
-		<h2 class="h3" id="connections-title">Connections</h2>
-		if len(linked) == 0 {
-			<p class="empty">Nothing linked yet. Connect this to a goal, book, idea or anything else you’ve recorded.</p>
-		} else {
+	if len(linked) == 0 {
+		<div class="link-quiet" id="connections">
+			@linkFinder(id, "Link to something else (optional)")
+		</div>
+	} else {
+		<section class="panel" id="connections" aria-labelledby="connections-title">
+			<h2 class="h3" id="connections-title">Linked to</h2>
 			<ul class="rows">
 				for _, l := range linked {
 					<li class="row">
@@ -166,7 +168,14 @@ templ Connections(id uuid.UUID, linked []db.ListLinkedRow) {
 					</li>
 				}
 			</ul>
-		}
+			@linkFinder(id, "Link something else")
+		</section>
+	}
+}
+
+templ linkFinder(id uuid.UUID, prompt string) {
+	<details class="add-more">
+		<summary>{ prompt }</summary>
 		<form class="inline-form" method="get" action={ templ.SafeURL("/entities/" + id.String() + "/links") } hx-get={ "/entities/" + id.String() + "/links" } hx-target="#link-results" hx-trigger="input changed delay:250ms from:find input, submit">
 			<label class="grow">
 				<span class="sr-only">Find something to link by its title</span>
@@ -174,7 +183,7 @@ templ Connections(id uuid.UUID, linked []db.ListLinkedRow) {
 			</label>
 		</form>
 		<div id="link-results" aria-live="polite"></div>
-	</section>
+	</details>
 }
 
 templ LinkResults(id uuid.UUID, q string, found []db.LinkCandidatesRow) {
