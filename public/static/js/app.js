@@ -59,6 +59,19 @@ document.addEventListener("htmx:afterRequest", (e) => {
   });
 });
 
+document.querySelectorAll("[data-copy]").forEach((button) => {
+  if (!navigator.clipboard) return;
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).value);
+      toast("Copied.");
+    } catch {
+      toast("That couldn’t be copied. Select the text and copy it yourself.");
+    }
+  });
+});
+
 const ribbons = document.querySelectorAll("[data-ribbon]");
 const pause = document.querySelector("[data-ribbon-pause]");
 if (pause) startRibbons();

@@ -8,22 +8,23 @@ import (
 )
 
 type HomeData struct {
-	Page      Page
-	Today     time.Time
-	Year      map[time.Time]models.Activity
-	Stoic     *db.ListJournalEntriesRow
-	Focused   int
-	Drafts    []db.ListJournalEntriesRow
-	Tasks     []Task
-	Habits    []models.Habit
-	Events    []db.ListEventsRow
-	Deadlines []db.ListDeadlinesRow
-	Goals     []db.ListGoalsRow
-	Reading   []db.ListBooksRow
-	Paths     []db.ListPathsRow
-	Reviews   []db.ListTopicsDueForReviewRow
-	Written   []db.ListJournalEntriesRow
-	Recent    []db.ListJournalEntriesRow
+	Page        Page
+	Today       time.Time
+	Year        map[time.Time]models.Activity
+	Stoic       *db.ListJournalEntriesRow
+	Focused     int
+	WorkPending int64
+	Drafts      []db.ListJournalEntriesRow
+	Tasks       []Task
+	Habits      []models.Habit
+	Events      []db.ListEventsRow
+	Deadlines   []db.ListDeadlinesRow
+	Goals       []db.ListGoalsRow
+	Reading     []db.ListBooksRow
+	Paths       []db.ListPathsRow
+	Reviews     []db.ListTopicsDueForReviewRow
+	Written     []db.ListJournalEntriesRow
+	Recent      []db.ListJournalEntriesRow
 }
 
 templ Home(d HomeData) {
@@ -105,6 +106,15 @@ templ Home(d HomeData) {
 					@draftRows(d.Drafts[:min(3, len(d.Drafts))], d.Page.User)
 				</section>
 			}
+			<section class="panel">
+				<div class="panel-head">
+					<h2 class="h3">Work log</h2>
+					if d.WorkPending > 0 {
+						<span class="meta">{ plural(d.WorkPending, "thing", "things") } pending</span>
+					}
+				</div>
+				<p class="mt-2"><a href="/work">Log what you did at work</a></p>
+			</section>
 			<section class="panel">
 				<div class="panel-head">
 					<h2 class="h3">Focus</h2>

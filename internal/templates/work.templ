@@ -1,0 +1,248 @@
+package templates
+
+import (
+	"github.com/Darlene-13/arete/internal/models"
+	"time"
+)
+
+templ workTabs(current string, day time.Time) {
+	<nav class="tabs" aria-label="Work log">
+		<a
+			href={ templ.SafeURL(WorkHref(day)) }
+			if current == "day" {
+				aria-current="page"
+			}
+		>Day</a>
+		<a
+			href={ templ.SafeURL(workWeekHref(day)) }
+			if current == "week" {
+				aria-current="page"
+			}
+		>Week</a>
+		<a
+			href="/work/search"
+			if current == "search" {
+				aria-current="page"
+			}
+		>Search</a>
+	</nav>
+}
+
+templ workProjects(projects []string) {
+	<datalist id="work-projects">
+		for _, p := range projects {
+			<option value={ p }></option>
+		}
+	</datalist>
+}
+
+templ workSteps(earlier, later, earlierText, laterText string) {
+	<nav class="work-steps" aria-label="Move through your log">
+		<a class="btn-quiet" href={ templ.SafeURL(earlier) }>{ earlierText }</a>
+		if later != "" {
+			<a class="btn-quiet" href={ templ.SafeURL(later) }>{ laterText }</a>
+		}
+	</nav>
+}
+
+templ workDone(w models.WorkItem) {
+	<form method="post" action={ templ.SafeURL("/work/" + w.ID.String() + "/done") }>
+		if w.DoneDay == nil {
+			<input type="hidden" name="done" value="1"/>
+			<button class="btn-tiny" type="submit">Mark finished</button>
+		} else {
+			<input type="hidden" name="done" value="0"/>
+			<button class="btn-tiny" type="submit">Reopen</button>
+		}
+	</form>
+}
+
+templ workItem(w models.WorkItem, today time.Time, dated bool) {
+	<li class="work-item">
+		<p class="work-what">{ w.What }</p>
+		if w.Why != "" {
+			<p class="work-why"><b>Why</b> { w.Why }</p>
+		}
+		if w.DoneDay == nil && w.Pending != "" {
+			<p class="work-why"><b>Pending</b> { w.Pending }</p>
+		}
+		<div class="work-foot">
+			<span class="meta">
+				<span class={ "chip", templ.KV("chip-good", w.DoneDay != nil) }>{ workStatus(w, today) }</span>
+				if w.Project != "" {
+					<span>{ w.Project }</span>
+				}
+				if dated {
+					<a href={ templ.SafeURL(WorkHref(w.Day)) }>{ shortDay(w.Day) }</a>
+				}
+			</span>
+			<span class="row-actions">
+				@workDone(w)
+				<a class="btn-tiny" href={ templ.SafeURL("/work/" + w.ID.String() + "/edit") }>Edit</a>
+			</span>
+		</div>
+	</li>
+}
+
+templ workDayItems(d models.WorkDay, today time.Time) {
+	<ul class="work-list">
+		for _, w := range d.Worked {
+			@workItem(w, today, false)
+		}
+	</ul>
+	if len(d.Finished) > 0 {
+		<h3 class="work-also">Finished from earlier days</h3>
+		<ul class="work-list">
+			for _, w := range d.Finished {
+				@workItem(w, today, true)
+			}
+		</ul>
+	}
+}
+
+templ workPending(items []models.WorkItem, today time.Time) {
+	<section class="panel">
+		<div class="panel-head">
+			<h2 class="h3">Still pending</h2>
+			if len(items) > 0 {
+				<span class="meta">{ num(len(items)) }</span>
+			}
+		</div>
+		if len(items) == 0 {
+			<p class="empty">Nothing pending. Work you haven’t finished stays here until you mark it finished.</p>
+		} else {
+			<ul class="work-list">
+				for _, w := range items {
+					@workItem(w, today, true)
+				}
+			</ul>
+		}
+	</section>
+}
+
+templ Work(d WorkPage) {
+	@heading("Work log", "") {
+		if !d.Day.Equal(d.Today) {
+			<a class="btn-quiet" href="/work">Go to today</a>
+		}
+	}
+	@workTabs("day", d.Day)
+	<div class="front">
+		<div class="front-main">
+			<section class="panel">
+				<h2 class="h2">{ longDay(d.Day) }</h2>
+				@formAlert(d.Alert)
+				<form class="stack work-form" method="post" action="/work">
+					<input type="hidden" name="day" value={ iso(d.Day) }/>
+					@textarea("what", "What did you do?", d.In.What, 2, "", d.Errors)
+					@textarea("why", "Why?", d.In.Why, 2, "", d.Errors)
+					@textarea("pending", "What’s still pending?", d.In.Pending, 2, "Leave this empty if it’s finished.", d.Errors)
+					@input(field{Name: "project", Label: "Project (optional)", Value: d.In.Project, List: "work-projects", Autocomplete: "off"}, d.Errors)
+					<button class="btn" type="submit">Add to log</button>
+				</form>
+				@workProjects(d.Projects)
+			</section>
+			<section class="panel">
+				<h2 class="h3">What you did</h2>
+				if d.Log.Empty() {
+					<p class="empty">Nothing logged for this day.</p>
+				} else {
+					@workDayItems(d.Log, d.Today)
+				}
+			</section>
+			if d.Day.Before(d.Today) {
+				@workSteps(WorkHref(d.Day.AddDate(0, 0, -1)), WorkHref(d.Day.AddDate(0, 0, 1)), "Day before", "Day after")
+			} else {
+				@workSteps(WorkHref(d.Day.AddDate(0, 0, -1)), "", "Day before", "")
+			}
+		</div>
+		<div class="front-side">
+			@workPending(d.Pending, d.Today)
+		</div>
+	</div>
+}
+
+templ WorkWeek(d WorkWeekPage) {
+	@heading("Work log", "")
+	@workTabs("week", d.lastDay())
+	<div class="front">
+		<div class="front-main">
+			<h2 class="h2">{ d.Start.Format("2 January") } to { d.Start.AddDate(0, 0, 6).Format("2 January 2006") }</h2>
+			if d.empty() {
+				<p class="empty">Nothing logged this week.</p>
+			}
+			for _, day := range d.Days {
+				if !day.Empty() {
+					<section class="panel">
+						<h2 class="h3"><a href={ templ.SafeURL(WorkHref(day.Day)) }>{ day.Day.Format("Monday, 2 January") }</a></h2>
+						@workDayItems(day, d.Today)
+					</section>
+				}
+			}
+			if d.current() {
+				@workSteps(workWeekHref(d.Start.AddDate(0, 0, -7)), "", "Week before", "")
+			} else {
+				@workSteps(workWeekHref(d.Start.AddDate(0, 0, -7)), workWeekHref(d.Start.AddDate(0, 0, 7)), "Week before", "Week after")
+			}
+		</div>
+		<div class="front-side">
+			if text := d.text(); text != "" {
+				<section class="panel">
+					<div class="panel-head">
+						<h2 class="h3">Summary to share</h2>
+						<button class="btn-quiet" type="button" data-copy="work-text" hidden>Copy</button>
+					</div>
+					<label>
+						<span class="sr-only">Summary of this week</span>
+						<textarea class="input work-text" id="work-text" rows="14" readonly>{ text }</textarea>
+					</label>
+				</section>
+			}
+		</div>
+	</div>
+}
+
+templ WorkSearch(d WorkSearchPage) {
+	@heading("Work log", "")
+	@workTabs("search", d.Today)
+	<form class="filters" method="get" action="/work/search" role="search">
+		<label class="grow"><span class="sr-only">Search your work log</span><input class="input" type="search" name="q" value={ d.Query } placeholder="Search what, why, pending or project"/></label>
+		<button class="btn-quiet" type="submit">Search</button>
+	</form>
+	if d.Query != "" {
+		<section class="panel">
+			if len(d.Items) == 0 {
+				<p class="empty">Nothing in your work log matches “{ d.Query }”.</p>
+			}
+			<ul class="work-list">
+				for _, w := range d.Items {
+					@workItem(w, d.Today, true)
+				}
+			</ul>
+		</section>
+		@pager(d.Page, d.More, d.base())
+	}
+}
+
+templ WorkEditor(d WorkForm) {
+	<form class="stack narrow" method="post" action={ templ.SafeURL("/work/" + d.ID.String()) }>
+		<h1 class="h1">Edit work</h1>
+		@formAlert(d.Alert)
+		@textarea("what", "What did you do?", d.In.What, 3, "", d.Errors)
+		@textarea("why", "Why?", d.In.Why, 3, "", d.Errors)
+		@textarea("pending", "What’s still pending?", d.In.Pending, 3, "", d.Errors)
+		<div class="pair">
+			@input(field{Name: "day", Label: "Day", Type: "date", Value: iso(d.In.Day), Required: true, Max: iso(d.Today)}, d.Errors)
+			@input(field{Name: "project", Label: "Project (optional)", Value: d.In.Project, List: "work-projects", Autocomplete: "off"}, d.Errors)
+		</div>
+		<label class="tick-line"><input type="checkbox" name="done" value="1" checked?={ d.In.Done }/> <span>Finished</span></label>
+		<div class="actions">
+			<button class="btn" type="submit">Save</button>
+			<a class="btn-quiet" href={ templ.SafeURL(WorkHref(d.In.Day)) }>Cancel</a>
+		</div>
+		@workProjects(d.Projects)
+	</form>
+	<div class="mt-8">
+		@removeButton("/work/"+d.ID.String()+"/delete", "this work")
+	</div>
+}

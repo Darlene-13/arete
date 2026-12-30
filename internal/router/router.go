@@ -108,6 +108,18 @@ func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
 		focus.POST("/sessions/:id/delete", h.Handle(h.FocusDeleteHandler))
 	}
 
+	work := r.Group("/work")
+	{
+		work.GET("", h.Handle(h.WorkHandler))
+		work.POST("", h.Handle(h.WorkAddHandler))
+		work.GET("/week", h.Handle(h.WorkWeekHandler))
+		work.GET("/search", h.Handle(h.WorkSearchHandler))
+		work.GET("/:id/edit", h.Handle(h.WorkEditHandler))
+		work.POST("/:id", h.Handle(h.WorkUpdateHandler))
+		work.POST("/:id/done", h.Handle(h.WorkDoneHandler))
+		work.POST("/:id/delete", h.Handle(h.WorkDeleteHandler))
+	}
+
 	gym := r.Group("/gym")
 	{
 		gym.GET("", h.Handle(h.GymHandler))

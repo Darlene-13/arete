@@ -277,6 +277,18 @@ type User struct {
 	UpdatedAt   time.Time
 }
 
+type WorkItem struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Day       time.Time
+	What      string
+	Why       string
+	Project   string
+	Pending   string
+	DoneDay   *time.Time
+	CreatedAt time.Time
+}
+
 type Workout struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
