@@ -25,6 +25,7 @@ type Handlers struct {
 	chronicle *models.ChronicleModel
 	library   *models.LibraryModel
 	learning  *models.LearningModel
+	global    *models.GlobalModel
 	export    *models.ExportModel
 }
 
@@ -32,7 +33,7 @@ func New(cfg config.Config, log *slog.Logger, store *postgres.Store) *Handlers {
 	return &Handlers{secure: !cfg.Development, log: log,
 		Owner: models.NewOwnerModel(store), entities: models.NewEntityModel(store), journal: models.NewJournalModel(store),
 		notes: models.NewNoteModel(store), goals: models.NewGoalModel(store), chronicle: models.NewChronicleModel(store),
-		library: models.NewLibraryModel(store), learning: models.NewLearningModel(store), export: models.NewExportModel(store)}
+		library: models.NewLibraryModel(store), learning: models.NewLearningModel(store), global: models.NewGlobalModel(store), export: models.NewExportModel(store)}
 }
 
 func (h *Handlers) PanicHandler(c *gin.Context) {

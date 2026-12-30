@@ -17,6 +17,13 @@ import (
 var lists = map[string]string{models.KindJournal: "/journal", models.KindNote: "/thinking", models.KindGoal: "/goals", models.KindEvent: "/chronicle",
 	models.KindBook: "/library", models.KindPath: "/learning", models.KindTopic: "/learning"}
 
+func listPath(kind string) string {
+	if s, ok := models.SectionByKind(kind); ok {
+		return "/global/" + s.Slug
+	}
+	return lists[kind]
+}
+
 func entityPath(kind string, id uuid.UUID) string {
 	switch kind {
 	case models.KindEvent:
@@ -24,7 +31,7 @@ func entityPath(kind string, id uuid.UUID) string {
 	case models.KindTopic:
 		return "/topics/" + id.String()
 	}
-	return lists[kind] + "/" + id.String()
+	return listPath(kind) + "/" + id.String()
 }
 
 func (h *Handlers) shared(c *gin.Context, id uuid.UUID) (tags []string, linked []db.ListLinkedRow, err error) {
@@ -102,7 +109,7 @@ func (h *Handlers) TrashHandler(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	next := lists[e.Kind]
+	next := listPath(e.Kind)
 	if e.Kind == models.KindEvent {
 		event, err := h.chronicle.Event(c.Request.Context(), middleware.Owner(c).ID, id)
 		if err != nil {

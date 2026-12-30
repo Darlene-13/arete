@@ -62,6 +62,18 @@ type Event struct {
 	EndsAt   *time.Time
 }
 
+type GlobalRecord struct {
+	ID   uuid.UUID
+	Kind string
+	Data []byte
+}
+
+type GlobalRef struct {
+	RecordID uuid.UUID
+	Field    string
+	TargetID uuid.UUID
+}
+
 type Goal struct {
 	ID          uuid.UUID
 	Kind        string

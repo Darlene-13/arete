@@ -232,6 +232,15 @@ WHERE e.user_id = $1 AND e.deleted_at IS NULL AND g.status = 'active' AND m.reac
 UNION ALL
 SELECT 'task', t.id, t.title, t.due_day::date FROM tasks t
 WHERE t.user_id = $1 AND t.completed_at IS NULL AND t.due_day > $2::date AND t.due_day <= $3::date
+UNION ALL
+SELECT e.kind, e.id, e.title, (r.data->>'deadline')::date FROM global_records r JOIN entities e ON e.id = r.id
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND coalesce(r.data->>'status', '') NOT IN ('submitted','interview','awarded','rejected','not_pursuing')
+  AND coalesce(r.data->>'eligibility', '') <> 'ineligible'
+  AND (r.data->>'deadline')::date BETWEEN $2::date AND $3::date
+UNION ALL
+SELECT e.kind, e.id, r.data->>'next_action', (r.data->>'next_action_day')::date FROM global_records r JOIN entities e ON e.id = r.id
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND r.data ? 'next_action'
+  AND (r.data->>'next_action_day')::date BETWEEN $2::date AND $3::date
 ORDER BY due_day, title
 `
 

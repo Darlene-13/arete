@@ -23,6 +23,13 @@ const (
 	KindPath    = "learning_path"
 	KindTopic   = "topic"
 
+	KindProfile    = "global_profile"
+	KindCountry    = "country"
+	KindPathway    = "pathway"
+	KindUniversity = "university"
+	KindProgramme  = "programme"
+	KindFunding    = "funding"
+
 	MaxTitle = 300
 	MaxBody  = 200_000
 )

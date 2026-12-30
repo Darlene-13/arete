@@ -384,7 +384,7 @@ func Settings(p Page) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<button class=\"btn\" type=\"submit\">Save</button></form></section></div><section class=\"panel\"><h2 class=\"h3\">Your data</h2><p>Download everything you’ve recorded: one JSON Lines file for each kind of record, and your journal as Markdown. The file is not encrypted, so keep it somewhere private.</p><p class=\"actions\"><a class=\"btn-quiet\" href=\"/settings/export\">Download everything</a></p></section><section class=\"panel\"><h2 class=\"h3\">Not built yet</h2><p>Opportunities, Vision, Leadership, Wealth, People and the Review Room. Also image uploads, Google Sheets sync, Excel files, Apple Notes export, reminders sent to you, and writing while offline.</p></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<button class=\"btn\" type=\"submit\">Save</button></form></section></div><section class=\"panel\"><h2 class=\"h3\">Your data</h2><p>Download everything you’ve recorded: one JSON Lines file for each kind of record, and your journal as Markdown. The file is not encrypted, so keep it somewhere private.</p><p class=\"actions\"><a class=\"btn-quiet\" href=\"/settings/export\">Download everything</a></p></section><section class=\"panel\"><h2 class=\"h3\">Not built yet</h2><p>Vision, Leadership, Wealth, People and the Review Room. Also image uploads, Google Sheets sync, Excel files, Apple Notes export, reminders sent to you, and writing while offline.</p></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

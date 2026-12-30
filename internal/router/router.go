@@ -120,6 +120,23 @@ func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
 		library.POST("/:id/sessions", h.Handle(h.BookSessionHandler))
 	}
 
+	global := r.Group("/global")
+	{
+		global.GET("", h.Handle(h.GlobalHandler))
+		global.GET("/profile", h.Handle(h.GlobalProfileHandler))
+		global.POST("/profile", h.Handle(h.GlobalProfileSaveHandler))
+		global.GET("/import", h.Handle(h.GlobalImportFormHandler))
+		global.POST("/import", h.Handle(h.GlobalImportHandler))
+		global.GET("/:section", h.Handle(h.RecordListHandler))
+		global.POST("/:section", h.Handle(h.RecordCreateHandler))
+		global.GET("/:section/new", h.Handle(h.RecordNewHandler))
+		global.GET("/:section/compare", h.Handle(h.RecordCompareHandler))
+		global.GET("/:section/:id", h.Handle(h.RecordReadHandler))
+		global.POST("/:section/:id", h.Handle(h.RecordUpdateHandler))
+		global.GET("/:section/:id/edit", h.Handle(h.RecordEditHandler))
+		global.POST("/:section/:id/status", h.Handle(h.FundingMoveHandler))
+	}
+
 	r.POST("/reading-sessions/:id/delete", h.Handle(h.BookSessionDeleteHandler))
 
 	engineering := r.Group("/engineering")

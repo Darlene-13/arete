@@ -87,6 +87,15 @@ WHERE e.user_id = sqlc.arg(user_id) AND e.deleted_at IS NULL AND g.status = 'act
 UNION ALL
 SELECT 'task', t.id, t.title, t.due_day::date FROM tasks t
 WHERE t.user_id = sqlc.arg(user_id) AND t.completed_at IS NULL AND t.due_day > sqlc.arg(from_day)::date AND t.due_day <= sqlc.arg(to_day)::date
+UNION ALL
+SELECT e.kind, e.id, e.title, (r.data->>'deadline')::date FROM global_records r JOIN entities e ON e.id = r.id
+WHERE e.user_id = sqlc.arg(user_id) AND e.deleted_at IS NULL AND coalesce(r.data->>'status', '') NOT IN ('submitted','interview','awarded','rejected','not_pursuing')
+  AND coalesce(r.data->>'eligibility', '') <> 'ineligible'
+  AND (r.data->>'deadline')::date BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
+UNION ALL
+SELECT e.kind, e.id, r.data->>'next_action', (r.data->>'next_action_day')::date FROM global_records r JOIN entities e ON e.id = r.id
+WHERE e.user_id = sqlc.arg(user_id) AND e.deleted_at IS NULL AND r.data ? 'next_action'
+  AND (r.data->>'next_action_day')::date BETWEEN sqlc.arg(from_day)::date AND sqlc.arg(to_day)::date
 ORDER BY due_day, title;
 
 -- name: InsertHabit :execrows

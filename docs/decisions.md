@@ -18,6 +18,10 @@ Each entry records what was chosen and what would change it.
 
 **Progress needs evidence.** Study time never raises a topic's level, and level 3 and above must say what shows it.
 
+**Global Opportunities is described, not hand-built.** Countries, pathways, universities, programmes and funding are entries in `internal/models/global_sections.go`: a list of fields with their types, options and links. One table holds the records, one holds the links between them, and the same pages list, show, edit and compare all of them. A new field is one line. A new section is one entry plus its kind in a migration. Countries are records too, so adding one needs no code. Everything is loaded at once and sorted in memory, which suits one person's few thousand records; past that, move filtering into SQL.
+
+**Money and claims are checked in Global Opportunities.** A programme counts as funded only when a full award is recorded against it. Funding can't be called anything but unverified without a source and a date, and an eligibility needs a reason. An overall score or a realism figure appears only when everything it depends on has been filled in.
+
 **No login in the app.** ARETÉ has one owner, so access is controlled in front of it, by Vercel Authentication set to All Deployments. The app cannot detect whether that is on. On any other host, put it behind an equivalent such as a VPN or an authenticating proxy. Unless `APP_ENV=production`, which only the Vercel build sets by default, it listens only on this computer. Another host must set that itself. Cross-site requests are still refused by the standard library's origin check.
 
 **A strict content security policy.** No inline scripts or styles, and nothing loaded from other sites. This is why there is no Alpine.js, which needs a looser policy or a special build. htmx and one small script were enough.

@@ -37,6 +37,8 @@ var exportTables = []struct{ Name, Query string }{
 	{"topic_levels", "SELECT to_jsonb(x) FROM topic_levels x JOIN entities e ON e.id = x.topic_id WHERE e.user_id = $1 ORDER BY x.id"},
 	{"study_sessions", "SELECT to_jsonb(x) FROM study_sessions x JOIN entities e ON e.id = x.topic_id WHERE e.user_id = $1 ORDER BY x.id"},
 	{"learning_resources", "SELECT to_jsonb(x) FROM learning_resources x JOIN entities e ON e.id = x.path_id WHERE e.user_id = $1 ORDER BY x.id"},
+	{"global_records", "SELECT to_jsonb(x) || jsonb_build_object('title', e.title, 'created_at', e.created_at, 'updated_at', e.updated_at, 'deleted_at', e.deleted_at) FROM global_records x JOIN entities e USING (id) WHERE e.user_id = $1 ORDER BY e.id"},
+	{"global_refs", "SELECT to_jsonb(x) FROM global_refs x JOIN entities e ON e.id = x.record_id WHERE e.user_id = $1 ORDER BY x.record_id, x.field, x.target_id"},
 	{"links", "SELECT to_jsonb(x) FROM links x JOIN entities e ON e.id = x.from_id WHERE e.user_id = $1 ORDER BY x.from_id, x.to_id"},
 	{"tags", "SELECT to_jsonb(x) - 'user_id' FROM tags x WHERE user_id = $1 ORDER BY id"},
 	{"entity_tags", "SELECT to_jsonb(x) FROM entity_tags x JOIN entities e ON e.id = x.entity_id WHERE e.user_id = $1 ORDER BY 1"},

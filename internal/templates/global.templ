@@ -1,0 +1,788 @@
+package templates
+
+import "github.com/Darlene-13/arete/internal/models"
+
+templ globalTabs(current string) {
+	<nav class="tabs" aria-label="Global Opportunities">
+		@globalTab("/global", "Overview", current == "")
+		for _, s := range models.Sections {
+			@globalTab("/global/"+s.Slug, s.Name, s.Slug == current)
+		}
+		@globalTab("/global/profile", "My profile", current == "profile")
+	</nav>
+}
+
+templ globalTab(path, name string, here bool) {
+	<a
+		href={ templ.SafeURL(path) }
+		if here {
+			aria-current="page"
+		}
+	>{ name }</a>
+}
+
+templ chip(value string) {
+	if value != "" {
+		<span class={ verdictClass(value) }>{ label(value) }</span>
+	}
+}
+
+templ Global(a *models.Atlas) {
+	{{ s := summarise(a) }}
+	@heading("Global Opportunities", "Further education, the money to pay for it, and the move that follows.") {
+		<a class="btn-quiet" href="/global/import">Import</a>
+		<a class="btn" href="/global/programmes/new">Add a programme</a>
+	}
+	@globalTabs("")
+	if a.Profile() == nil {
+		<p class="notice">Start with <a href="/global/profile">your profile</a>, or <a href="/global/import">import a file</a>.</p>
+	}
+	if s.Programmes > 0 {
+		<p class="blank-line">{ fundingHeadline(s) }</p>
+	}
+	<div class="front">
+		<div>
+			<section class="panel" aria-labelledby="upcoming-title">
+				<h2 class="h3" id="upcoming-title">Next ninety days</h2>
+				if len(s.Upcoming) == 0 {
+					<p class="empty">No deadlines or next actions with a date.</p>
+				}
+				<ul class="rows">
+					for _, d := range s.Upcoming {
+						<li class="row">
+							<a href={ templ.SafeURL(recordHref(d.Record)) }>{ placed(a, d.Record) }</a>
+							<span class="meta">
+								<span>{ d.What }</span>
+								if d.Day.Before(a.Today) {
+									<span class="late">{ capitalised(relDay(d.Day, a.Today)) }</span>
+								} else {
+									<span>{ capitalised(relDay(d.Day, a.Today)) }</span>
+								}
+							</span>
+						</li>
+					}
+				</ul>
+			</section>
+			<section class="panel" aria-labelledby="pipeline-title">
+				<div class="panel-head">
+					<h2 class="h3" id="pipeline-title">Funding pipeline</h2>
+					<a class="meta" href="/global/funding">All funding</a>
+				</div>
+				{{ counts := stages(a) }}
+				<ul class="stages">
+					for _, stage := range models.FundingStatuses {
+						<li class={ templ.KV("stage-empty", counts[stage] == 0) }>
+							<a href={ templ.SafeURL("/global/funding?status=" + stage) }><strong>{ num(counts[stage]) }</strong> { label(stage) }</a>
+						</li>
+					}
+				</ul>
+			</section>
+			<section class="panel" aria-labelledby="best-title">
+				<div class="panel-head">
+					<h2 class="h3" id="best-title">Strongest programmes</h2>
+					<a class="meta" href="/global/programmes">All programmes</a>
+				</div>
+				if len(s.Ranked) == 0 {
+					<p class="empty">A programme appears here once you’ve given it all four scores.</p>
+				}
+				<ul class="rows">
+					for _, r := range s.Ranked {
+						@programmeRow(a, r, false)
+					}
+				</ul>
+			</section>
+		</div>
+		<div>
+			<section class="panel" aria-labelledby="countries-title">
+				<div class="panel-head">
+					<h2 class="h3" id="countries-title">Countries</h2>
+					<a class="meta" href="/global/countries/new">Add a country</a>
+				</div>
+				if len(a.Of(models.KindCountry)) == 0 {
+					<p class="empty">Add the first country you’re considering.</p>
+				}
+				<ul class="rows">
+					for _, r := range a.Of(models.KindCountry) {
+						<li class="row">
+							<a href={ templ.SafeURL(recordHref(r)) }>{ r.Title }</a>
+							<span class="meta">{ label(r.Data["role"]) }</span>
+						</li>
+					}
+				</ul>
+			</section>
+			<section class="panel" aria-labelledby="paths-title">
+				<div class="panel-head">
+					<h2 class="h3" id="paths-title">Pathways</h2>
+					<a class="meta" href="/global/pathways">Compare</a>
+				</div>
+				if len(s.Pathways) == 0 {
+					<p class="empty">Add the routes you’re weighing up.</p>
+				}
+				<ul class="rows">
+					for _, r := range s.Pathways {
+						<li class="row">
+							<a href={ templ.SafeURL(recordHref(r)) }>{ r.Title }</a>
+							<span class="meta">{ realismText(r.Realism()) }</span>
+						</li>
+					}
+				</ul>
+			</section>
+			<section class="panel" aria-labelledby="stale-title">
+				<h2 class="h3" id="stale-title">Needs checking</h2>
+				if len(s.Stale) == 0 {
+					<p class="empty">Everything was checked against its source in the last six months.</p>
+				} else {
+					<p class="meta">Never verified, or last verified more than six months ago.</p>
+				}
+				<ul class="rows">
+					for _, r := range s.Stale[:min(8, len(s.Stale))] {
+						<li class="row">
+							<a href={ templ.SafeURL(recordHref(r) + "/edit") }>{ placed(a, r) }</a>
+							<span class="meta">{ label(r.Kind) }</span>
+						</li>
+					}
+				</ul>
+				if len(s.Stale) > 8 {
+					<p class="meta">And { num(len(s.Stale) - 8) } more.</p>
+				}
+			</section>
+		</div>
+	</div>
+	<section class="panel">
+		<h2 class="h3">Not built yet</h2>
+		<p>Research Lab, supervisors and mentors, readiness, applications, financial readiness, immigration and relocation, documents, networking, linked tasks, and opportunity intelligence.</p>
+	</section>
+}
+
+func realismText(r models.Realism) string {
+	if !r.Known {
+		return num(r.Rated) + " of " + num(r.Total) + " rated"
+	}
+	return "Realism " + one(r.Score) + " out of 5"
+}
+
+templ programmeRow(a *models.Atlas, r *models.Record, choose bool) {
+	<li class="row row-tall">
+		if choose {
+			<input type="checkbox" name="id" value={ r.ID.String() } aria-label={ "Compare " + placed(a, r) }/>
+		}
+		<span>
+			<a class="row-title" href={ templ.SafeURL(recordHref(r)) }>{ placed(a, r) }</a>
+			<span class="meta facts-line">
+				if c := a.Countries(r); len(c) > 0 {
+					<span>{ names(c) }</span>
+				}
+				<span>{ label(r.Data["degree_type"]) }</span>
+				if cost := costText(a.Cost(r)); cost != "" {
+					<span>{ cost }</span>
+				}
+				@deadlineText(a, r)
+			</span>
+		</span>
+		<span class="meta">
+			@chip(r.Data["eligibility"])
+			@chip(a.Verdict(r))
+			if score, _ := r.Overall(); r.Scored() {
+				<strong>{ one(score) }</strong>
+			}
+		</span>
+	</li>
+}
+
+templ deadlineText(a *models.Atlas, r *models.Record) {
+	if d := r.Day("deadline"); d != nil {
+		if d.Before(a.Today) {
+			<span>Closed { shortDay(*d) }</span>
+		} else {
+			<span>Due { relDay(*d, a.Today) }</span>
+		}
+	}
+}
+
+templ plainRow(a *models.Atlas, r *models.Record, choose bool) {
+	<li class="row row-tall">
+		if choose {
+			<input type="checkbox" name="id" value={ r.ID.String() } aria-label={ "Compare " + r.Title }/>
+		}
+		<span>
+			<a class="row-title" href={ templ.SafeURL(recordHref(r)) }>{ r.Title }</a>
+			<span class="meta facts-line">
+				switch r.Kind {
+					case models.KindCountry:
+						<span>{ plural(int64(len(a.Pointing(r, models.KindUniversity))), "university", "universities") }</span>
+						<span>{ plural(int64(len(a.Pointing(r, models.KindFunding))), "country-wide fund", "country-wide funds") }</span>
+					case models.KindPathway:
+						<span>{ label(r.Data["type"]) }</span>
+						<span>{ realismText(r.Realism()) }</span>
+						<span>{ plural(int64(len(a.Pointing(r, models.KindProgramme))), "programme", "programmes") }</span>
+					case models.KindUniversity:
+						<span>{ names(a.Countries(r)) }</span>
+						<span>{ plural(int64(len(a.Pointing(r, models.KindProgramme))), "programme", "programmes") }</span>
+					case models.KindFunding:
+						<span>{ names(a.Countries(r)) }</span>
+						<span>{ label(r.Data["type"]) }</span>
+						<span>{ label(r.Data["certainty"]) }</span>
+						@deadlineText(a, r)
+				}
+			</span>
+		</span>
+		<span class="meta">
+			switch r.Kind {
+				case models.KindCountry:
+					@chip(r.Data["role"])
+				case models.KindPathway:
+					@chip(r.Data["status"])
+				case models.KindFunding:
+					@chip(r.Data["eligibility"])
+			}
+		</span>
+	</li>
+}
+
+templ recordRow(a *models.Atlas, r *models.Record, choose bool) {
+	if r.Kind == models.KindProgramme {
+		@programmeRow(a, r, choose)
+	} else {
+		@plainRow(a, r, choose)
+	}
+}
+
+templ RecordList(s models.Section, a *models.Atlas, f models.Filter) {
+	{{ found := a.List(s, f) }}
+	@heading(s.Name, s.Intro) {
+		<a class="btn" href={ templ.SafeURL("/global/" + s.Slug + "/new") }>Add a { s.One }</a>
+	}
+	@globalTabs(s.Slug)
+	if len(a.Of(s.Kind)) == 0 {
+		<div class="blank">
+			<p class="blank-line">Nothing here yet.</p>
+			<p>{ s.Empty }</p>
+		</div>
+	} else {
+		@recordFilters(s, a, f)
+		if len(found) == 0 {
+			<p class="empty">Nothing matches. <a href={ templ.SafeURL("/global/" + s.Slug) }>Show everything</a></p>
+		} else if s.Compare && len(found) > 1 {
+			<form method="get" action={ templ.SafeURL("/global/" + s.Slug + "/compare") }>
+				@recordGroups(s, a, found, true)
+				<div class="actions"><button class="btn-quiet" type="submit">Compare selected</button></div>
+			</form>
+		} else {
+			@recordGroups(s, a, found, false)
+		}
+	}
+}
+
+templ recordGroups(s models.Section, a *models.Atlas, found []*models.Record, choose bool) {
+	if s.Kind == models.KindFunding {
+		for _, stage := range models.FundingStatuses {
+			if here := inStage(found, stage); len(here) > 0 {
+				<section class="panel">
+					<h2 class="h3">{ label(stage) } <span class="meta">{ num(len(here)) }</span></h2>
+					<ul class="rows">
+						for _, r := range here {
+							@recordRow(a, r, choose)
+						}
+					</ul>
+				</section>
+			}
+		}
+	} else {
+		<section class="panel" aria-label={ s.Name }>
+			<ul class="rows">
+				for _, r := range found {
+					@recordRow(a, r, choose)
+				}
+			</ul>
+		</section>
+	}
+}
+
+func inStage(records []*models.Record, stage string) (out []*models.Record) {
+	for _, r := range records {
+		if r.Data["status"] == stage {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+templ recordFilters(s models.Section, a *models.Atlas, f models.Filter) {
+	<form class="filters" method="get" action={ templ.SafeURL("/global/" + s.Slug) }>
+		if s.ByCountry {
+			<label>
+				<span class="sr-only">Country</span>
+				<select class="input" name="country">
+					<option value="">Every country</option>
+					for _, c := range a.Of(models.KindCountry) {
+						<option value={ c.ID.String() } selected?={ c.ID == f.Country }>{ c.Title }</option>
+					}
+				</select>
+			</label>
+		}
+		for _, key := range s.Filters {
+			<label>
+				<span class="sr-only">{ filterField(s, key).Label }</span>
+				<select class="input" name={ key }>
+					<option value="">{ filterField(s, key).Label }: any</option>
+					for _, o := range filterField(s, key).Options {
+						<option value={ o } selected?={ f.Values[key] == o }>{ label(o) }</option>
+					}
+				</select>
+			</label>
+		}
+		if s.Kind == models.KindProgramme {
+			<label>
+				<span class="sr-only">Funding</span>
+				<select class="input" name="funding">
+					<option value="">Funding: any</option>
+					for _, o := range models.FundingVerdicts {
+						<option value={ o } selected?={ f.Funding == o }>{ label(o) }</option>
+					}
+				</select>
+			</label>
+		}
+		if len(s.Sorts) > 1 {
+			<label>
+				<span class="sr-only">Order</span>
+				<select class="input" name="sort">
+					for _, o := range s.Sorts {
+						<option value={ o } selected?={ f.Sort == o }>{ sortNames[o] }</option>
+					}
+				</select>
+			</label>
+		}
+		<button class="btn-quiet" type="submit">Show</button>
+		if filtering(f) {
+			<a class="btn-tiny" href={ templ.SafeURL("/global/" + s.Slug) }>Clear</a>
+		}
+	</form>
+}
+
+templ RecordEditor(f RecordForm) {
+	if f.Section.Kind == models.KindProfile {
+		<h1 class="h1">{ f.Heading }</h1>
+		<p class="intro mb-6">What every requirement gets measured against. Update it as things change.</p>
+		@globalTabs("profile")
+	}
+	<form class="stack record-form" method="post" action={ templ.SafeURL(f.Action) }>
+		if f.Section.Kind != models.KindProfile {
+			<h1 class="h1">{ f.Heading }</h1>
+		}
+		@formAlert(f.Alert)
+		<input type="hidden" name="version" value={ num(int(f.In.Version)) }/>
+		if f.Section.Kind == models.KindProfile {
+			<input type="hidden" name="title" value={ f.In.Title }/>
+		} else {
+			@input(field{Name: "title", Label: "Name", Value: f.In.Title, Required: true, Autocomplete: "off"}, f.Errors)
+			if f.In.Version == 0 {
+				<p class="meta">Only the name is needed now. Fill in the rest as you find it out.</p>
+			}
+		}
+		for i, g := range f.Section.Groups {
+			<details class="panel fold" open?={ f.open(i, g) }>
+				<summary>
+					<h2 class="h3">{ g.Name }</h2>
+					<span class="meta">{ f.filled(g) }</span>
+				</summary>
+				<div class="field-grid">
+					for _, x := range g.Fields {
+						@recordField(f, x)
+					}
+				</div>
+			</details>
+		}
+		if f.Section.Kind != models.KindProfile {
+			@input(field{Name: "tags", Label: "Tags", Value: f.Tags, Hint: "Separate with commas.", Autocomplete: "off"}, f.Errors)
+		}
+		<div class="actions">
+			<button class="btn" type="submit">Save { f.Section.One }</button>
+			<a class="btn-quiet" href={ templ.SafeURL(f.Cancel) }>Cancel</a>
+		</div>
+	</form>
+}
+
+templ recordField(f RecordForm, x models.Field) {
+	switch x.Type {
+		case models.FieldLong:
+			<div class="field-wide">
+				@textarea(x.Key, x.Label, f.In.Data[x.Key], 3, x.Hint, f.Errors)
+			</div>
+		case models.FieldLinks:
+			<div class="field-wide">
+				@textarea(x.Key, x.Label, f.In.Data[x.Key], 2, x.Hint, f.Errors)
+			</div>
+		case models.FieldSelect:
+			<label class="field">
+				<span>{ x.Label }</span>
+				<select class="input" name={ x.Key }>
+					if !x.HasDefault() {
+						<option value="">Not known yet</option>
+					}
+					for _, o := range x.Options {
+						<option value={ o } selected?={ o == f.In.Data[x.Key] }>{ label(o) }</option>
+					}
+				</select>
+				if f.Errors[x.Key] != "" {
+					<small class="field-error">{ f.Errors[x.Key] }</small>
+				} else if x.Hint != "" {
+					<small>{ x.Hint }</small>
+				}
+			</label>
+		case models.FieldRef:
+			@input(field{Name: x.Key, Label: x.Label, Value: f.name(x), List: "list-" + x.Key, Hint: x.Hint, Autocomplete: "off"}, f.Errors)
+			<datalist id={ "list-" + x.Key }>
+				for _, r := range f.Atlas.Of(x.Target) {
+					<option value={ r.Title }></option>
+				}
+			</datalist>
+		case models.FieldRefs:
+			<fieldset class="field field-wide">
+				<legend>{ x.Label }</legend>
+				if options := f.Atlas.Of(x.Target); len(options) == 0 {
+					<small>None added yet.</small>
+				} else {
+					<div class="picks">
+						for _, r := range options {
+							<label class="habit-pill">
+								<input type="checkbox" name={ x.Key } value={ r.ID.String() } checked?={ containsID(f.In.Refs[x.Key], r.ID) }/>
+								{ placed(f.Atlas, r) }
+							</label>
+						}
+					</div>
+				}
+				if f.Errors[x.Key] != "" {
+					<small class="field-error">{ f.Errors[x.Key] }</small>
+				}
+			</fieldset>
+		case models.FieldDay:
+			@input(field{Name: x.Key, Label: x.Label, Type: "date", Value: f.In.Data[x.Key], Hint: x.Hint}, f.Errors)
+		case models.FieldURL:
+			@input(field{Name: x.Key, Label: x.Label, Type: "url", Value: f.In.Data[x.Key], Hint: x.Hint, Placeholder: "https://"}, f.Errors)
+		case models.FieldScore:
+			@input(field{Name: x.Key, Label: x.Label + ", 1 to 10", Type: "number", Value: f.In.Data[x.Key], Min: "1", Max: "10", Hint: x.Hint}, f.Errors)
+		case models.FieldRating:
+			@input(field{Name: x.Key, Label: x.Label + ", 1 to 5", Type: "number", Value: f.In.Data[x.Key], Min: "1", Max: "5", Hint: x.Hint}, f.Errors)
+		default:
+			@input(field{Name: x.Key, Label: x.Label, Value: f.In.Data[x.Key], Hint: x.Hint, Autocomplete: "off"}, f.Errors)
+	}
+}
+
+templ fieldValue(a *models.Atlas, r *models.Record, f models.Field) {
+	switch f.Type {
+		case models.FieldURL:
+			<a href={ templ.URL(r.Data[f.Key]) } rel="noreferrer">{ r.Data[f.Key] }</a>
+		case models.FieldLinks:
+			for _, l := range lines(r.Data[f.Key]) {
+				<a class="source-link" href={ templ.URL(l) } rel="noreferrer">{ l }</a>
+			}
+		case models.FieldRef, models.FieldRefs:
+			for i, t := range a.Targets(r, f.Key) {
+				if i > 0 {
+					{ ", " }
+				}
+				<a href={ templ.SafeURL(recordHref(t)) }>{ placed(a, t) }</a>
+			}
+		default:
+			{ shown(a, r, f) }
+	}
+}
+
+templ RecordRead(d RecordData) {
+	{{ a, r := d.Atlas, d.Record }}
+	<p class="meta mb-1"><a href={ templ.SafeURL("/global/" + d.Section.Slug) }>{ d.Section.Name }</a></p>
+	<header class="head">
+		<div>
+			<h1 class="h1">{ r.Title }</h1>
+			<p class="meta mt-2">
+				if u := a.University(r); u != nil {
+					<a href={ templ.SafeURL(recordHref(u)) }>{ u.Title }</a>
+				}
+				if c := a.Countries(r); r.Kind != models.KindCountry && len(c) > 0 {
+					<span>{ names(c) }</span>
+				}
+				@deadlineText(a, r)
+				@chip(r.Data["eligibility"])
+				if r.Kind == models.KindProgramme {
+					@chip(a.Verdict(r))
+				}
+			</p>
+			@tagLine(d.Tags)
+		</div>
+		<div class="head-actions">
+			<a class="btn" href={ templ.SafeURL(recordHref(r) + "/edit") }>Edit</a>
+			@trashButton(r.ID, d.Section.One)
+		</div>
+	</header>
+	if a.Stale(r) {
+		<p class="notice">These details haven’t been checked against their source in the last six months. Treat them as unconfirmed.</p>
+	}
+	<div class="front">
+		<div>
+			for _, g := range d.Section.Groups {
+				if fields := present(a, r, g.Fields); len(fields) > 0 {
+					<section class="panel">
+						<h2 class="h3">{ g.Name }</h2>
+						<dl class="facts">
+							for _, f := range fields {
+								<div>
+									<dt>{ f.Label }</dt>
+									<dd>
+										@fieldValue(a, r, f)
+									</dd>
+								</div>
+							}
+						</dl>
+					</section>
+				}
+			}
+			if gaps := missing(a, r, d.Section); gaps != "" {
+				<section class="panel">
+					<h2 class="h3">Still to find out</h2>
+					<p class="meta">{ capitalised(gaps) }.</p>
+				</section>
+			}
+		</div>
+		<div>
+			switch r.Kind {
+				case models.KindProgramme:
+					@programmeAside(a, r)
+				case models.KindFunding:
+					@fundingAside(r)
+				case models.KindPathway:
+					@realismPanel(r.Realism())
+					@relatedPanel(a, r, models.KindProgramme, "pathways")
+				case models.KindUniversity:
+					@relatedPanel(a, r, models.KindProgramme, "university")
+					@relatedPanel(a, r, models.KindFunding, "universities")
+				case models.KindCountry:
+					@relatedPanel(a, r, models.KindUniversity, "country")
+					@relatedPanel(a, r, models.KindFunding, "countries")
+			}
+			@Connections(r.ID, d.Linked)
+		</div>
+	</div>
+}
+
+templ relatedPanel(a *models.Atlas, r *models.Record, kind, key string) {
+	{{ s, _ := models.SectionByKind(kind) }}
+	<section class="panel">
+		<div class="panel-head">
+			<h2 class="h3">{ s.Name }</h2>
+			<a class="meta" href={ templ.SafeURL("/global/" + s.Slug + "/new?" + key + "=" + r.ID.String()) }>Add a { s.One }</a>
+		</div>
+		if related := a.Pointing(r, kind); len(related) == 0 {
+			<p class="empty">None linked yet.</p>
+		} else {
+			<ul class="rows">
+				for _, x := range related {
+					@recordRow(a, x, false)
+				}
+			</ul>
+		}
+	</section>
+}
+
+templ fundingRows(a *models.Atlas, records []*models.Record) {
+	<ul class="rows">
+		for _, f := range records {
+			<li class="row">
+				<a href={ templ.SafeURL(recordHref(f)) }>{ f.Title }</a>
+				<span class="meta">
+					<span>{ label(f.Data["status"]) }</span>
+					<span>{ label(f.Data["certainty"]) }</span>
+				</span>
+			</li>
+		}
+	</ul>
+}
+
+templ programmeAside(a *models.Atlas, r *models.Record) {
+	{{ direct, wide := a.FundingFor(r) }}
+	{{ score, scored := r.Overall() }}
+	{{ cost := a.Cost(r) }}
+	<section class="panel">
+		<h2 class="h3">Opportunity score</h2>
+		if r.Scored() {
+			<p class="big-number">{ one(score) }<span class="meta">out of 10</span></p>
+			<p class="meta">Funding counts for 30%, academic fit and affordability for 25% each, career relevance for 20%.</p>
+		} else {
+			<p class="empty">{ num(scored) } of 4 scores given. The overall score appears when all four are in.</p>
+		}
+	</section>
+	<section class="panel">
+		<div class="panel-head">
+			<h2 class="h3">Paying for it</h2>
+			<a class="meta" href={ templ.SafeURL("/global/funding/new?programmes=" + r.ID.String()) }>Add funding</a>
+		</div>
+		<p class="chips">
+			@chip(a.Verdict(r))
+		</p>
+		if a.Verdict(r) == models.FundedNot {
+			<p class="meta">Getting in wouldn’t be enough yet: nothing here would pay for it.</p>
+		}
+		if cost.HasSome {
+			<p>{ costText(cost) }</p>
+			if cost.HasWhole {
+				<p class="meta">{ money(cost.Whole, cost.Currency) + " for the whole programme." }</p>
+			}
+			if !cost.InUSD {
+				<p class="meta">Set the country’s exchange rate to compare this with other places.</p>
+			}
+		}
+		if len(direct) > 0 {
+			@fundingRows(a, direct)
+		}
+		if len(wide) > 0 {
+			<h3 class="field-name">Country-wide funding to check</h3>
+			@fundingRows(a, wide)
+		}
+	</section>
+}
+
+templ fundingAside(r *models.Record) {
+	<section class="panel">
+		<h2 class="h3">Pipeline</h2>
+		<p class="chips">
+			@chip(r.Data["status"])
+			@chip(r.Data["certainty"])
+		</p>
+		<form class="inline-form" method="post" action={ templ.SafeURL(recordHref(r) + "/status") }>
+			<label class="grow">
+				<span class="sr-only">Pipeline stage</span>
+				<select class="input" name="status">
+					for _, s := range models.FundingStatuses {
+						<option value={ s } selected?={ s == r.Data["status"] }>{ label(s) }</option>
+					}
+				</select>
+			</label>
+			<button class="btn-quiet" type="submit">Move</button>
+		</form>
+	</section>
+}
+
+templ realismPanel(r models.Realism) {
+	<section class="panel">
+		<h2 class="h3">How realistic it is</h2>
+		if r.Known {
+			<p class="big-number">{ one(r.Score) }<span class="meta">out of 5</span></p>
+			<p class="meta">A route is only as realistic as its weaker half. Here that’s “{ r.Weakest }”.</p>
+		} else {
+			<p class="empty">Rate everything under “Getting in” and “Paying for it” to see this.</p>
+		}
+		@groupRatings(r)
+	</section>
+}
+
+templ groupRatings(r models.Realism) {
+	<dl class="facts facts-tight">
+		for _, g := range r.Groups {
+			<div>
+				<dt>{ g.Name }</dt>
+				<dd>
+					if g.Rated > 0 {
+						{ one(g.Average) } out of 5
+					}
+					<span class="meta">{ num(g.Rated) } of { num(g.Total) } rated</span>
+				</dd>
+			</div>
+		}
+	</dl>
+}
+
+templ RecordCompare(s models.Section, a *models.Atlas, chosen []*models.Record) {
+	@heading("Compare "+lowerFirst(s.Name), "") {
+		<a class="btn-quiet" href={ templ.SafeURL("/global/" + s.Slug) }>Back to { lowerFirst(s.Name) }</a>
+	}
+	<div class="compare-scroll" tabindex="0" role="region" aria-label="Comparison">
+		<table class="compare">
+			<thead>
+				<tr>
+					<td></td>
+					for _, r := range chosen {
+						<th scope="col"><a href={ templ.SafeURL(recordHref(r)) }>{ placed(a, r) }</a></th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				if s.Kind == models.KindPathway {
+					<tr class="compare-key">
+						<th scope="row">Realism</th>
+						for _, r := range chosen {
+							<td>
+								{ realismText(r.Realism()) }
+								if real := r.Realism(); real.Known {
+									<span class="meta">Weaker half: { lowerFirst(real.Weakest) }</span>
+								}
+							</td>
+						}
+					</tr>
+				}
+				if s.Kind == models.KindProgramme {
+					<tr class="compare-key">
+						<th scope="row">Overall score</th>
+						for _, r := range chosen {
+							<td>
+								if score, _ := r.Overall(); r.Scored() {
+									{ one(score) } out of 10
+								} else {
+									<span class="meta">Not scored</span>
+								}
+							</td>
+						}
+					</tr>
+					<tr>
+						<th scope="row">Funding</th>
+						for _, r := range chosen {
+							<td>
+								@chip(a.Verdict(r))
+							</td>
+						}
+					</tr>
+					<tr>
+						<th scope="row">Yearly cost</th>
+						for _, r := range chosen {
+							<td>{ costText(a.Cost(r)) }</td>
+						}
+					</tr>
+				}
+				for _, g := range s.Groups {
+					if fields := rows(a, chosen, g.Fields); len(fields) > 0 {
+						<tr class="compare-group"><th scope="rowgroup" colspan={ num(len(chosen) + 1) }>{ g.Name }</th></tr>
+						for _, f := range fields {
+							<tr>
+								<th scope="row">{ f.Label }</th>
+								for _, r := range chosen {
+									<td>
+										if shown(a, r, f) == "" {
+											<span class="meta">Not recorded</span>
+										} else {
+											@fieldValue(a, r, f)
+										}
+									</td>
+								}
+							</tr>
+						}
+					}
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+templ GlobalImport() {
+	@heading("Import", "Add many records at once from an ARETÉ import file.") {
+	}
+	@globalTabs("import")
+	<form class="stack narrow panel" method="post" action="/global/import" enctype="multipart/form-data">
+		<label class="field">
+			<span>File</span>
+			<input class="input" type="file" name="file" accept=".json,application/json" required/>
+			<small>Records you already have are left exactly as they are. If anything in the file is wrong, nothing is added.</small>
+		</label>
+		<div class="actions">
+			<button class="btn" type="submit">Import file</button>
+			<a class="btn-quiet" href="/global">Cancel</a>
+		</div>
+	</form>
+}

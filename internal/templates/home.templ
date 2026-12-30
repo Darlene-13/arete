@@ -117,7 +117,9 @@ templ Home(d HomeData) {
 					}
 					for _, x := range d.Deadlines {
 						<li class="row">
-							if x.Source == "task" {
+							if _, ok := models.SectionByKind(x.Source); ok {
+								<a href={ templ.SafeURL(href(x.Source, x.Ref)) }>{ x.Title }</a>
+							} else if x.Source == "task" {
 								<a href={ templ.SafeURL("/tasks/" + x.Ref.String() + "/edit") }>{ x.Title }</a>
 							} else {
 								<a href={ templ.SafeURL("/goals/" + x.Ref.String()) }>{ x.Title }</a>

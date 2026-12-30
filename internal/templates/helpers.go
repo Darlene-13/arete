@@ -24,7 +24,7 @@ import (
 
 var assetVersion = sync.OnceValue(func() string {
 	h := sha256.New()
-	for _, name := range []string{"app.css", "js/app.js", "js/htmx.min.js"} {
+	for _, name := range []string{"app.css", "js/app.js", "js/theme.js", "js/htmx.min.js"} {
 		b, err := arete.Public.ReadFile("public/static/" + name)
 		if err != nil {
 			panic("missing embedded asset " + name)
@@ -50,6 +50,7 @@ var mainNav = []navItem{
 	{"chronicle", "/chronicle", "Chronicle"},
 	{"goals", "/goals", "Goals"},
 	{"library", "/library", "Library"},
+	{"global", "/global", "Global Opportunities"},
 	{"engineering", "/engineering/backend", "Software Engineering"},
 	{"learning", "/learning", "Learning Lab"},
 	{"thinking", "/thinking", "Thinker’s Room"},
@@ -61,7 +62,13 @@ var labels = map[string]string{
 	"free": "Free writing", "daily": "Daily entry", "essay_idea": "Essay idea", "research_question": "Research question",
 	"want_to_read": "Want to read", "reading": "Currently reading", "practise": "Practised", "build": "Built", "read": "Read", "watch": "Watched",
 	"explain": "Explained", "review": "Reviewed", "satisfaction": "General satisfaction", "released": "Let go",
-	models.KindJournal: "Journal", models.KindPath: "Learning path",
+	models.KindJournal: "Journal", models.KindPath: "Learning path", models.KindProfile: "Global profile",
+	"second_bachelors": "Second bachelor’s", "masters_cs": "Master’s in Computer Science", "conversion_masters": "Conversion master’s", "bridge": "Bridge programme",
+	"specialised_masters": "Specialised master’s", "research_masters": "Research master’s", "phd": "PhD", "bachelors": "Bachelor’s", "masters": "Master’s",
+	"primary": "Primary destination", "secondary": "Secondary destination", "current_home": "Where I live now", "other_type": "Other", "full_tuition": "Full tuition scholarship",
+	"partial_tuition": "Partial tuition scholarship", "assessing_eligibility": "Eligibility being assessed", "preparing": "Preparing application", "submitted": "Application submitted",
+	"unverified": "Not yet verified", "confirmed": "Confirmed funding", "competitive": "Available but competitive", "after_admission": "Possible after admission",
+	"separate_application": "Needs a separate application", "needs_investigation": "Needs further investigation", "no_funding_route": "No funding route yet",
 }
 
 func label(key string) string {
@@ -75,6 +82,9 @@ func label(key string) string {
 }
 
 func href(kind string, id uuid.UUID) string {
+	if s, ok := models.SectionByKind(kind); ok {
+		return "/global/" + s.Slug + "/" + id.String()
+	}
 	base := map[string]string{models.KindJournal: "/journal/", models.KindNote: "/thinking/", models.KindGoal: "/goals/", models.KindEvent: "/chronicle/events/",
 		models.KindBook: "/library/", models.KindPath: "/learning/", models.KindTopic: "/topics/"}[kind]
 	return base + id.String()
