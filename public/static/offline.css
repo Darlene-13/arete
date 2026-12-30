@@ -1,5 +1,7 @@
-body{margin:0;min-height:100dvh;background:#2b1d16;color:#ece2d0;font:1.0625rem/1.6 Georgia,serif}
+@font-face{font-family:"Bai Jamjuree";src:url("/static/fonts/bai-jamjuree-latin-400-normal.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Bai Jamjuree";src:url("/static/fonts/bai-jamjuree-latin-600-normal.woff2") format("woff2");font-weight:600}
+body{margin:0;min-height:100dvh;background:#2b1d16;color:#ece2d0;font:1.0625rem/1.6 "Bai Jamjuree",system-ui,sans-serif}
 main{max-width:25rem;margin:0 auto;padding:16dvh 1.5rem}
-.wordmark{font-size:2.5rem;letter-spacing:.14em;margin:0 0 2rem;color:#f8f3e9}
-h1{font-weight:400;font-size:1.75rem;margin:0 0 .5rem}
+.wordmark{font-weight:600;font-size:2.5rem;letter-spacing:.14em;margin:0 0 2rem;color:#f8f3e9}
+h1{font-weight:600;font-size:1.75rem;margin:0 0 .5rem}
 a{color:#e5c592}

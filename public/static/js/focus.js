@@ -58,6 +58,15 @@
       while (box.children.length > text.length) box.lastChild.remove();
       [...text].forEach((n, i) => box.children[i].querySelectorAll("path").forEach((p) => p.classList.toggle("on", lit[n].includes(p.dataset.bar))));
     }
+    function spell(box, text) {
+      if (box.dataset.shown === text) return;
+      box.dataset.shown = text;
+      box.replaceChildren(...[...text].map((n) => {
+        const cell = document.createElement("i");
+        cell.textContent = n;
+        return cell;
+      }));
+    }
     function half(kind, text) {
       const box = document.createElement("span"), inner = document.createElement("span");
       box.className = `flip-half flip-${kind}`;
@@ -98,7 +107,7 @@
       face.querySelectorAll(".face-group").forEach((box, i) => {
         if (options.face === "flip") flip(box, groups[i]);
         else if (options.face === "digital") light(box, groups[i]);
-        else box.textContent = groups[i];
+        else spell(box, groups[i]);
       });
     }
 

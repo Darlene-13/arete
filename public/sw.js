@@ -1,7 +1,7 @@
 "use strict";
 
-const CACHE = "arete-shell-3";
-const SHELL = ["/offline.html", "/static/offline.css", "/static/icons/icon.svg"];
+const CACHE = "arete-shell-4";
+const SHELL = ["/offline.html", "/static/offline.css", "/static/icons/icon.svg", "/static/fonts/bai-jamjuree-latin-400-normal.woff2", "/static/fonts/bai-jamjuree-latin-600-normal.woff2"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
