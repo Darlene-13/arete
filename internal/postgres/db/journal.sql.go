@@ -186,7 +186,7 @@ func (q *Queries) InsertRevision(ctx context.Context, arg InsertRevisionParams) 
 const journalMonths = `-- name: JournalMonths :many
 SELECT date_trunc('month', j.day)::date AS month, count(*) AS entries
 FROM journal_entries j JOIN entities e ON e.id = j.id
-WHERE e.user_id = $1 AND e.deleted_at IS NULL GROUP BY 1 ORDER BY 1 DESC
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.entry_type <> 'stoic' GROUP BY 1 ORDER BY 1 DESC
 `
 
 type JournalMonthsRow struct {
@@ -231,18 +231,20 @@ SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.user_id = $1 AND e.deleted_at IS NULL
   AND ($2::text IS NULL OR j.entry_type = $2)
-  AND ($3::date IS NULL OR j.day >= $3)
-  AND ($4::date IS NULL OR j.day < $4)
-  AND ($5::text IS NULL OR e.search @@ (websearch_to_tsquery('english', $5) || websearch_to_tsquery('simple', $5)))
-  AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM entity_tags et JOIN tags t ON t.id = et.tag_id
-       WHERE et.entity_id = e.id AND lower(t.name) = lower($6)))
+  AND (j.entry_type <> 'stoic' OR NOT $3::bool)
+  AND ($4::date IS NULL OR j.day >= $4)
+  AND ($5::date IS NULL OR j.day < $5)
+  AND ($6::text IS NULL OR e.search @@ (websearch_to_tsquery('english', $6) || websearch_to_tsquery('simple', $6)))
+  AND ($7::text IS NULL OR EXISTS (SELECT 1 FROM entity_tags et JOIN tags t ON t.id = et.tag_id
+       WHERE et.entity_id = e.id AND lower(t.name) = lower($7)))
 ORDER BY j.day DESC, e.created_at DESC
-LIMIT $7 OFFSET $8
+LIMIT $8 OFFSET $9
 `
 
 type ListJournalEntriesParams struct {
 	UserID    uuid.UUID
 	EntryType *string
+	HideStoic bool
 	FromDay   *time.Time
 	ToDay     *time.Time
 	Q         *string
@@ -264,6 +266,7 @@ func (q *Queries) ListJournalEntries(ctx context.Context, arg ListJournalEntries
 	rows, err := q.db.Query(ctx, listJournalEntries,
 		arg.UserID,
 		arg.EntryType,
+		arg.HideStoic,
 		arg.FromDay,
 		arg.ToDay,
 		arg.Q,
@@ -435,6 +438,44 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 			&i.Reason,
 			&i.CreatedAt,
 			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoicEntries = `-- name: ListStoicEntries :many
+SELECT e.id, e.title, j.day, left(j.body_md, 280)::text AS excerpt
+FROM journal_entries j JOIN entities e ON e.id = j.id
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.entry_type = 'stoic' ORDER BY j.day DESC, e.created_at
+`
+
+type ListStoicEntriesRow struct {
+	ID      uuid.UUID
+	Title   string
+	Day     time.Time
+	Excerpt string
+}
+
+func (q *Queries) ListStoicEntries(ctx context.Context, userID uuid.UUID) ([]ListStoicEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listStoicEntries, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoicEntriesRow{}
+	for rows.Next() {
+		var i ListStoicEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Day,
+			&i.Excerpt,
 		); err != nil {
 			return nil, err
 		}

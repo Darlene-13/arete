@@ -59,7 +59,7 @@ func (h *Handlers) JournalNewHandler(c *gin.Context) error {
 	if !slices.Contains(models.JournalTypes, kind) {
 		kind = "free"
 	}
-	return h.show(c, "Write", "journal", templates.JournalEditor(templates.JournalForm{ID: uuid.NewV7().String(), Type: kind, Day: day}))
+	return h.show(c, "Write", journalNav(kind), templates.JournalEditor(templates.JournalForm{ID: uuid.NewV7().String(), Type: kind, Day: day}))
 }
 
 func (h *Handlers) JournalReadHandler(c *gin.Context) error {
@@ -76,7 +76,14 @@ func (h *Handlers) JournalReadHandler(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return h.show(c, titleOrDay(e.Title, e.Day), "journal", templates.JournalRead(templates.Page{User: u}, e, tags, linked))
+	return h.show(c, titleOrDay(e.Title, e.Day), journalNav(e.EntryType), templates.JournalRead(templates.Page{User: u}, e, tags, linked))
+}
+
+func journalNav(kind string) string {
+	if kind == models.JournalStoic {
+		return "stoic"
+	}
+	return "journal"
 }
 
 func titleOrDay(title string, day time.Time) string {
@@ -99,7 +106,7 @@ func (h *Handlers) JournalEditHandler(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	return h.show(c, "Edit", "journal", templates.JournalEditor(templates.JournalForm{ID: id.String(), Title: e.Title, Type: e.EntryType, Day: e.Day,
+	return h.show(c, "Edit", journalNav(e.EntryType), templates.JournalEditor(templates.JournalForm{ID: id.String(), Title: e.Title, Type: e.EntryType, Day: e.Day,
 		Tags: strings.Join(tags, ", "), Body: e.BodyMd, Version: int(e.Version)}))
 }
 
@@ -132,13 +139,13 @@ func (h *Handlers) JournalSaveHandler(c *gin.Context) error {
 	case errors.Is(err, fault.ErrConflict):
 		form.Version, form.Overwrite = int(version), true
 		form.Alert = "This entry was changed elsewhere after you opened it. Your text is below. Saving again keeps yours, and the other version stays in the entry’s history."
-		return h.showStatus(c, http.StatusConflict, "Edit", "journal", templates.JournalEditor(form))
+		return h.showStatus(c, http.StatusConflict, "Edit", journalNav(in.Type), templates.JournalEditor(form))
 	case errors.As(err, &invalid):
 		form.Alert = invalid.Error()
 		if form.Day.IsZero() {
 			form.Day = middleware.Owner(c).Today()
 		}
-		return h.showStatus(c, http.StatusUnprocessableEntity, "Edit", "journal", templates.JournalEditor(form))
+		return h.showStatus(c, http.StatusUnprocessableEntity, "Edit", journalNav(in.Type), templates.JournalEditor(form))
 	case err != nil:
 		return err
 	}

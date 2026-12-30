@@ -3,6 +3,7 @@ package templates
 import (
 	"github.com/Darlene-13/arete/internal/models"
 	"time"
+	"uuid"
 
 	"github.com/Darlene-13/arete/internal/postgres/db"
 )
@@ -11,6 +12,7 @@ type HomeData struct {
 	Page      Page
 	Today     time.Time
 	Year      map[time.Time]models.Activity
+	Stoic     *uuid.UUID
 	Tasks     []Task
 	Habits    []models.Habit
 	Events    []db.ListEventsRow
@@ -91,6 +93,17 @@ templ Home(d HomeData) {
 			}
 		</div>
 		<div class="front-side">
+			<section class="panel">
+				<div class="panel-head">
+					<h2 class="h3">Daily Stoic</h2>
+					<span class="meta">{ models.StoicTheme(d.Today.Month()) }</span>
+				</div>
+				if d.Stoic == nil {
+					<p class="mt-2"><a href={ templ.SafeURL(stoicHref(d.Today)) }>Write today’s reflection</a></p>
+				} else {
+					<p class="mt-2"><a href={ templ.SafeURL("/journal/" + d.Stoic.String()) }>Read what you wrote today</a></p>
+				}
+			</section>
 			<section class="panel" aria-labelledby="capture-title">
 				<h2 class="h3" id="capture-title">Quick capture</h2>
 				@CaptureForm("")

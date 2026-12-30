@@ -1,0 +1,80 @@
+package templates
+
+import "github.com/Darlene-13/arete/internal/models"
+
+templ Stoic(d StoicData) {
+	@heading("Daily Stoic", "Read the day’s page in your copy of the book, then write here.")
+	<section class="panel stoic-today">
+		<p class="meta"><span>{ d.Today.Format("Monday, 2 January") }</span> <span>{ models.StoicTheme(d.Today.Month()) }</span></p>
+		if e := d.Entries.Today; e != nil {
+			<h2 class="h2"><a href={ templ.SafeURL("/journal/" + e.ID.String()) }>{ titleOr(e.Title, "Today’s reflection") }</a></h2>
+			<p class="entry-excerpt">{ excerpt(e.Excerpt, 240) }</p>
+			<div class="actions">
+				<a class="btn-quiet" href={ templ.SafeURL("/journal/" + e.ID.String() + "/edit") }>Keep writing</a>
+			</div>
+		} else {
+			<p class="blank-line">{ models.StoicQuestion(d.Today) }</p>
+			<a class="btn" href={ templ.SafeURL(stoicHref(d.Today)) }>Write today’s reflection</a>
+		}
+	</section>
+	for _, e := range d.Entries.Earlier {
+		<section class="panel">
+			<p class="meta">This day in { num(e.Day.Year()) }</p>
+			<h2 class="h3"><a href={ templ.SafeURL("/journal/" + e.ID.String()) }>{ entryTitle(e.Title, e.Day) }</a></h2>
+			<p class="entry-excerpt">{ excerpt(e.Excerpt, 240) }</p>
+		</section>
+	}
+	<section class="panel">
+		<div class="panel-head">
+			<h2 class="h2">{ num(d.Year) }</h2>
+			<span class="row-actions">
+				<a class="btn-tiny" href={ templ.SafeURL("/stoic?year=" + num(d.Year-1)) }>{ num(d.Year - 1) }</a>
+				<a class="btn-tiny" href={ templ.SafeURL("/stoic?year=" + num(d.Year+1)) }>{ num(d.Year + 1) }</a>
+			</span>
+		</div>
+		<p class="meta mb-6">
+			if len(d.Entries.Days) == 0 {
+				Each day you write fills in here. Choose any past day to catch up.
+			} else {
+				{ plural(int64(len(d.Entries.Days)), "day", "days") } written. Choose any past day to read it or catch up.
+			}
+		</p>
+		<div class="year-grid">
+			for _, m := range months(d.Year) {
+				<section class="mini">
+					<h3 class="h3">{ m.Format("January") }</h3>
+					<p class="meta">{ models.StoicTheme(m.Month()) }</p>
+					<div class="mini-days">
+						for _, week := range models.Weeks(m) {
+							for _, day := range week {
+								if day.Month() != m.Month() {
+									<span></span>
+								} else if day.After(d.Today) && d.heat(day) == "heat-0" {
+									<span class="heat-0 is-ahead"></span>
+								} else {
+									<a class={ d.heat(day), templ.KV("is-today", day.Equal(d.Today)) } href={ templ.SafeURL(stoicHref(day)) } title={ d.dayTitle(day) }><span class="sr-only">{ d.dayTitle(day) }</span></a>
+								}
+							}
+						}
+					</div>
+				</section>
+			}
+		</div>
+	</section>
+	if len(d.Entries.Latest) > 0 {
+		<section class="panel">
+			<div class="panel-head">
+				<h2 class="h3">Latest reflections</h2>
+				<a class="meta" href="/journal?type=stoic">Search them all</a>
+			</div>
+			<ul class="rows">
+				for _, e := range d.Entries.Latest {
+					<li class="row">
+						<a href={ templ.SafeURL("/journal/" + e.ID.String()) }>{ titleOr(e.Title, "Untitled") }</a>
+						<span class="meta">{ e.Day.Format("Mon 2 Jan") }</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}

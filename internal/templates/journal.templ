@@ -89,7 +89,7 @@ type JournalForm struct {
 }
 
 templ JournalEditor(f JournalForm) {
-	<form class="editor" method="post" action={ templ.SafeURL("/journal/" + f.ID) } data-editor data-read={ "/journal/" + f.ID }>
+	<form class="editor" method="post" action={ templ.SafeURL("/journal/" + f.ID) } data-editor data-read={ "/journal/" + f.ID } data-home={ f.home() }>
 		<input type="hidden" name="version" value={ num(f.Version) }/>
 		if f.Overwrite {
 			<input type="hidden" name="overwrite" value="1"/>
@@ -113,17 +113,27 @@ templ JournalEditor(f JournalForm) {
 			</p>
 			<p class="meta">If you keep yours, the other version stays in this entry’s history.</p>
 		</div>
+		if f.Type == models.JournalStoic {
+			<p class="stoic-line"><a href="/stoic">Daily Stoic</a> <span>{ f.Day.Format("Monday, 2 January") }</span> <span>{ models.StoicTheme(f.Day.Month()) }</span></p>
+		}
 		<label>
 			<span class="sr-only">Title</span>
-			<input class="editor-title" name="title" value={ f.Title } maxlength="300" placeholder="Title, if it needs one" autocomplete="off"/>
+			<input class="editor-title" name="title" value={ f.Title } maxlength="300" placeholder={ f.titleHint() } autocomplete="off"/>
 		</label>
 		<label>
 			<span class="sr-only">Entry</span>
-			<textarea class="editor-body" name="body" placeholder="Begin anywhere" autofocus?={ f.Version == 0 }>{ f.Body }</textarea>
+			<textarea class="editor-body" name="body" placeholder={ f.bodyHint() } autofocus?={ f.Version == 0 }>{ f.Body }</textarea>
 		</label>
+		if f.Type == models.JournalStoic {
+			<p class="meta">Start a line with &gt; to set it as a quote.</p>
+		}
 		<div class="editor-meta">
 			@input(field{Name: "day", Label: "Date", Type: "date", Value: iso(f.Day), Required: true}, nil)
-			@choose("type", "Kind", f.Type, models.JournalTypes)
+			if f.Type == models.JournalStoic {
+				<input type="hidden" name="type" value={ f.Type }/>
+			} else {
+				@choose("type", "Kind", f.Type, models.JournalTypes)
+			}
 			@input(field{Name: "tags", Label: "Tags", Value: f.Tags, Hint: "Separate with commas.", Autocomplete: "off"}, nil)
 		</div>
 	</form>
@@ -132,7 +142,14 @@ templ JournalEditor(f JournalForm) {
 templ JournalRead(p Page, e models.JournalEntry, tags []string, linked []db.ListLinkedRow) {
 	<article class="reading">
 		<header class="reading-head">
-			<p class="meta"><a href={ templ.SafeURL(dayHref(e.Day)) }>{ longDay(e.Day) }</a> <span>{ label(e.EntryType) }</span></p>
+			<p class="meta">
+				<a href={ templ.SafeURL(dayHref(e.Day)) }>{ longDay(e.Day) }</a>
+				if e.EntryType == models.JournalStoic {
+					<a href="/stoic">Daily Stoic</a>
+				} else {
+					<span>{ label(e.EntryType) }</span>
+				}
+			</p>
 			<h1 class="h1">{ entryTitle(e.Title, e.Day) }</h1>
 			@tagLine(tags)
 		</header>

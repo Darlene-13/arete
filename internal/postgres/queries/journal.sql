@@ -14,6 +14,7 @@ SELECT e.id, e.title, j.entry_type, j.day, left(j.body_md, 280)::text AS excerpt
 FROM journal_entries j JOIN entities e ON e.id = j.id
 WHERE e.user_id = sqlc.arg(user_id) AND e.deleted_at IS NULL
   AND (sqlc.narg(entry_type)::text IS NULL OR j.entry_type = sqlc.narg(entry_type))
+  AND (j.entry_type <> 'stoic' OR NOT sqlc.arg(hide_stoic)::bool)
   AND (sqlc.narg(from_day)::date IS NULL OR j.day >= sqlc.narg(from_day))
   AND (sqlc.narg(to_day)::date IS NULL OR j.day < sqlc.narg(to_day))
   AND (sqlc.narg(q)::text IS NULL OR e.search @@ (websearch_to_tsquery('english', sqlc.narg(q)) || websearch_to_tsquery('simple', sqlc.narg(q))))
@@ -25,7 +26,12 @@ LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
 -- name: JournalMonths :many
 SELECT date_trunc('month', j.day)::date AS month, count(*) AS entries
 FROM journal_entries j JOIN entities e ON e.id = j.id
-WHERE e.user_id = $1 AND e.deleted_at IS NULL GROUP BY 1 ORDER BY 1 DESC;
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.entry_type <> 'stoic' GROUP BY 1 ORDER BY 1 DESC;
+
+-- name: ListStoicEntries :many
+SELECT e.id, e.title, j.day, left(j.body_md, 280)::text AS excerpt
+FROM journal_entries j JOIN entities e ON e.id = j.id
+WHERE e.user_id = $1 AND e.deleted_at IS NULL AND j.entry_type = 'stoic' ORDER BY j.day DESC, e.created_at;
 
 -- name: LatestRevisionTime :one
 SELECT coalesce(max(created_at), '-infinity'::timestamptz)::timestamptz < now() - interval '10 minutes' AS due

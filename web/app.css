@@ -106,12 +106,12 @@
     .page { padding: 3rem clamp(3rem, 4vw, 6rem) 6rem; }
   }
 
-  @media (min-width: 60rem) and (max-height: 54rem) { .spine nav a, .sprig { height: 2.125rem; } }
+  @media (min-width: 60rem) and (max-height: 58rem) { .spine nav a, .sprig { height: 1.9375rem; } }
   @media (min-width: 60rem) and (max-height: 44rem) {
     .spine { padding-top: 1rem; }
     .spine .tagline { display: none; }
     .menu-wide { margin-top: .25rem; }
-    .spine nav a, .sprig { height: 1.8125rem; }
+    .spine nav a, .sprig { height: 1.6875rem; }
   }
 
   .threshold { background: var(--color-espresso); color: var(--color-cream); }
@@ -312,6 +312,11 @@
   .more summary { font-size: .875rem; color: var(--color-muted); }
   .more-body { text-align: left; min-width: 13rem; padding: .5rem 0; display: grid; gap: .25rem; }
 
+  .stoic-today .h2 { margin: .375rem 0 .25rem; }
+  .stoic-line { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: 0 1rem; margin-bottom: .75rem; color: var(--color-muted); font-size: .9375rem; }
+  .stoic-today .blank-line { margin: .25rem 0 1rem; }
+  .mini .meta { margin-top: .125rem; }
+  .is-ahead { opacity: .45; }
   .heat-0 { background: light-dark(#e6d9c1, #35271d); } .heat-1 { background: light-dark(#c9cba6, #4f5335); } .heat-2 { background: light-dark(#a0a875, #707848); } .heat-3 { background: light-dark(#747f4c, #97a163); } .heat-4 { background: light-dark(#465030, #c5cf8f); }
   .heat-key { display: flex; align-items: center; gap: .3rem; margin-top: 1.25rem; }
   .heat-key span:first-child { margin-right: .3rem; } .heat-key span:last-child { margin-left: .3rem; }

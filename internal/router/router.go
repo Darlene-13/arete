@@ -47,6 +47,12 @@ func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
 		journal.POST("/:id/history/:revision", h.Handle(h.JournalRestoreHandler))
 	}
 
+	stoic := r.Group("/stoic")
+	{
+		stoic.GET("", h.Handle(h.StoicHandler))
+		stoic.GET("/day/:day", h.Handle(h.StoicDayHandler))
+	}
+
 	thinking := r.Group("/thinking")
 	{
 		thinking.GET("", h.Handle(h.NoteListHandler))

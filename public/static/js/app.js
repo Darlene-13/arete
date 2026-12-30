@@ -166,7 +166,7 @@ function startEditor(form) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
-    if (!dirty() && version.value === "0") { leaving = true; location.href = "/journal"; return; }
+    if (!dirty() && version.value === "0") { leaving = true; location.href = form.dataset.home; return; }
     while (dirty() && !blocked) if (!(await save())) return;
     if (blocked) return;
     leaving = true;

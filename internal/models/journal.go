@@ -14,7 +14,7 @@ import (
 	"github.com/Darlene-13/arete/internal/postgres/db"
 )
 
-var JournalTypes = []string{"free", "daily", "gratitude", "reflection", "lesson", "experience", "observation"}
+var JournalTypes = []string{"free", "daily", "gratitude", "reflection", "lesson", "experience", "observation", JournalStoic}
 
 const JournalPageSize = 30
 
@@ -120,7 +120,7 @@ type JournalFilter struct {
 
 func (s *JournalModel) List(ctx context.Context, userID uuid.UUID, f JournalFilter) ([]db.ListJournalEntriesRow, bool, error) {
 	rows, err := s.store.ListJournalEntries(ctx, db.ListJournalEntriesParams{
-		UserID: userID, EntryType: f.Type, Q: f.Query, Tag: f.Tag, FromDay: f.From, ToDay: f.To,
+		UserID: userID, HideStoic: f.Type == nil && f.Query == nil && f.Tag == nil, EntryType: f.Type, Q: f.Query, Tag: f.Tag, FromDay: f.From, ToDay: f.To,
 		RowLimit: JournalPageSize + 1, RowOffset: int32(f.Page * JournalPageSize)})
 	if len(rows) > JournalPageSize {
 		return rows[:JournalPageSize], true, err

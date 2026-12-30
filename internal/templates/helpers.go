@@ -47,6 +47,7 @@ var mainNav = []navItem{
 	{"home", "/command-centre", "Command Centre"},
 	{"tasks", "/tasks", "To-do"},
 	{"journal", "/journal", "Journal"},
+	{"stoic", "/stoic", "Daily Stoic"},
 	{"chronicle", "/chronicle", "Chronicle"},
 	{"goals", "/goals", "Goals"},
 	{"gym", "/gym", "Gym"},
@@ -61,7 +62,7 @@ var toolNav = []navItem{{"search", "/search", "Search"}, {"trash", "/trash", "Tr
 
 var labels = map[string]string{
 	"weight_reps": "Weight and reps", "reps": "Reps only", "time": "Time", "distance_time": "Distance and time", "warmup": "Warm-up", "drop": "Drop set", "failure": "To failure",
-	"free": "Free writing", "daily": "Daily entry", "essay_idea": "Essay idea", "research_question": "Research question",
+	"stoic": "Daily Stoic", "free": "Free writing", "daily": "Daily entry", "essay_idea": "Essay idea", "research_question": "Research question",
 	"want_to_read": "Want to read", "reading": "Currently reading", "practise": "Practised", "build": "Built", "read": "Read", "watch": "Watched",
 	"explain": "Explained", "review": "Reviewed", "satisfaction": "General satisfaction", "released": "Let go",
 	models.KindJournal: "Journal", models.KindPath: "Learning path", models.KindProfile: "Global profile",

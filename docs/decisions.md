@@ -26,6 +26,8 @@ Each entry records what was chosen and what would change it.
 
 **Gym numbers are worked out from the sets, never stored.** Records, estimated maxes, weekly totals and “last time” all come from the logged sets, so correcting an old set corrects everything after it. Weights are whole grams and distances whole metres. The estimated max uses the Epley formula and ignores sets above 12 reps, where it becomes unreliable. Warm-ups never count.
 
+**Daily Stoic pages are journal entries.** They are a kind of entry, so autosave, history, search, export and the Chronicle work without new code. The Journal’s own list leaves them out unless you search or ask for that kind, so a daily practice doesn’t bury everything else. The book’s text is copyrighted and isn’t stored in the app; only the theme of each month is.
+
 **No login in the app.** ARETÉ has one owner, so access is controlled in front of it, by Vercel Authentication set to All Deployments. The app cannot detect whether that is on. On any other host, put it behind an equivalent such as a VPN or an authenticating proxy. Unless `APP_ENV=production`, which only the Vercel build sets by default, it listens only on this computer. Another host must set that itself. Cross-site requests are still refused by the standard library's origin check.
 
 **A strict content security policy.** No inline scripts or styles, and nothing loaded from other sites. This is why there is no Alpine.js, which needs a looser policy or a special build. htmx and one small script were enough.
