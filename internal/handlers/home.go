@@ -16,7 +16,20 @@ import (
 func (h *Handlers) LandingHandler(c *gin.Context) error {
 	u := middleware.Owner(c)
 	today := u.Today()
-	activity, err := h.chronicle.Activity(c.Request.Context(), u.ID, civil.Date(today.Year(), 1, 1), civil.Date(today.Year()+1, 1, 1))
+	ctx := c.Request.Context()
+	pictures, err := h.vision.Pictures(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	look, err := h.vision.Board(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	if look.Ready && len(pictures) > 0 {
+		h.page(c, http.StatusOK, templates.LandingBoard(today, pictures, look.Italic))
+		return nil
+	}
+	activity, err := h.chronicle.Activity(ctx, u.ID, civil.Date(today.Year(), 1, 1), civil.Date(today.Year()+1, 1, 1))
 	if err != nil {
 		return err
 	}
@@ -52,6 +65,7 @@ func (h *Handlers) HomeHandler(c *gin.Context) error {
 		func() (err error) { d.Deadlines, err = h.goals.Deadlines(ctx, u, 14); return err },
 		func() (err error) { d.Stoic, err = h.journal.StoicOn(ctx, u.ID, today); return err },
 		func() (err error) { d.Focused, err = h.focus.Today(ctx, u); return err },
+		func() (err error) { d.VisionDue, err = h.vision.FollowUpDue(ctx, u); return err },
 		func() (err error) { d.WorkPending, err = h.work.PendingCount(ctx, u.ID); return err },
 		func() (err error) { d.Drafts, err = h.journal.Drafts(ctx, u.ID); return err },
 		func() (err error) { d.Goals, err = h.goals.List(ctx, u.ID, &active); return err },

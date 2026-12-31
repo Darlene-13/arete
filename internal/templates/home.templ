@@ -14,6 +14,7 @@ type HomeData struct {
 	Stoic       *db.ListJournalEntriesRow
 	Focused     int
 	WorkPending int64
+	VisionDue   bool
 	Drafts      []db.ListJournalEntriesRow
 	Tasks       []Task
 	Habits      []models.Habit
@@ -104,6 +105,13 @@ templ Home(d HomeData) {
 						}
 					</div>
 					@draftRows(d.Drafts[:min(3, len(d.Drafts))], d.Page.User)
+				</section>
+			}
+			if d.VisionDue {
+				<section class="panel">
+					<h2 class="h3">Vision board</h2>
+					<p class="mt-2">Your { d.Today.Format("January") } follow-up is waiting.</p>
+					<p class="mt-2"><a class="btn-quiet" href="/vision/month">Look at your month</a></p>
 				</section>
 			}
 			<section class="panel">

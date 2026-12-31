@@ -73,3 +73,7 @@ Every feature follows the same path, and `goals` is a good one to copy:
 | `internal/civil`, `internal/fault`, `internal/markdown` | Dates, errors, safe text formatting |
 | `internal/testsupport` | A fresh database for each test |
 | `public`, `web` | Files served as they are, and the stylesheet's source |
+
+**Vision board pictures live in Postgres.** Vercel keeps no files between requests and a public file store would put private pictures at a guessable address. The browser shrinks each picture to 1,600 pixels and re-saves it as a JPEG before sending, which also drops the location a phone hides in its photos. The board holds 30 pictures of at most 3 MB. Only your own browser may cache them.
+
+**Pins are copied, not embedded.** Pasting a Pinterest link asks Pinterest’s public oEmbed address for that pin’s picture once and saves a copy, so opening the board never tells Pinterest anything and a deleted pin stays on the board. Only the pin’s number is taken from the link, and only Pinterest’s own hosts are contacted.

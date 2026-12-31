@@ -63,6 +63,22 @@ func Begin(r *gin.RouterGroup, h *handlers.Handlers) {
 		thinking.POST("/:id", h.Handle(h.NoteUpdateHandler))
 	}
 
+	vision := r.Group("/vision")
+	{
+		vision.GET("", h.Handle(h.VisionHandler))
+		vision.POST("", h.Handle(h.VisionAddHandler))
+		vision.GET("/pictures", h.Handle(h.VisionPicturesHandler))
+		vision.GET("/:id/image", h.Handle(h.VisionImageHandler))
+		vision.POST("/pins", h.Handle(h.VisionPinHandler))
+		vision.POST("/ready", h.Handle(h.VisionReadyHandler))
+		vision.POST("/lettering", h.Handle(h.VisionLetteringHandler))
+		vision.GET("/month", h.Handle(h.VisionMonthHandler))
+		vision.POST("/month", h.Handle(h.VisionMonthSaveHandler))
+		vision.POST("/:id", h.Handle(h.VisionWriteHandler))
+		vision.POST("/:id/move", h.Handle(h.VisionMoveHandler))
+		vision.POST("/:id/delete", h.Handle(h.VisionDeleteHandler))
+	}
+
 	r.POST("/capture", h.Handle(h.CaptureHandler))
 
 	goals := r.Group("/goals")

@@ -2,7 +2,7 @@
 
 *The art of becoming.*
 
-ARETÉ is a private, personal headquarters for one person. It brings together a journal, a chronicle of your days, goals, a to-do list, habits, a gym tracker, a library, a learning lab and a room for your thoughts, and lets you connect them to each other.
+ARETÉ is a private, personal headquarters for one person. It brings together a journal, a chronicle of your days, goals, a vision board, a to-do list, habits, a gym tracker, a library, a learning lab and a room for your thoughts, and lets you connect them to each other.
 
 It is built with Go and server-rendered pages.
 

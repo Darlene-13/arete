@@ -1,0 +1,232 @@
+package templates
+
+import (
+	"github.com/Darlene-13/arete/internal/models"
+	"github.com/Darlene-13/arete/internal/pinterest"
+)
+
+templ pictureImage(p models.VisionPicture, n int) {
+	<img
+		src={ pictureHref(p) + "/image" }
+		alt={ pictureAlt(p, n) }
+		width={ num(int(p.Width)) }
+		height={ num(int(p.Height)) }
+		decoding="async"
+		if n > 5 {
+			loading="lazy"
+		}
+	/>
+}
+
+templ board(pictures []models.VisionPicture, italic bool) {
+	<section class={ boardClass(len(pictures)), templ.KV("vision-italic", italic) } aria-label="Your vision board">
+		for n, p := range pictures {
+			<figure>
+				@pictureImage(p, n)
+				if p.Caption != "" {
+					<figcaption>{ p.Caption }</figcaption>
+				}
+			</figure>
+		}
+	</section>
+}
+
+templ visionTabs(current string) {
+	<nav class="tabs" aria-label="Vision board">
+		<a
+			href="/vision"
+			if current == "board" {
+				aria-current="page"
+			}
+		>Board</a>
+		<a
+			href="/vision/month"
+			if current == "month" {
+				aria-current="page"
+			}
+		>Monthly follow-up</a>
+	</nav>
+}
+
+templ Vision(d VisionPage) {
+	<header>
+		<h1 class="h1">Vision board</h1>
+		<p class="intro">Pictures of the life you’re becoming ready for, and how you’re getting there.</p>
+	</header>
+	@visionTabs("board")
+	<div class="drop" data-vision>
+		<form method="post" action="/vision" enctype="multipart/form-data" data-vision-files>
+			<label class="drop-pick">
+				<span class="btn">Choose pictures</span>
+				<input class="sr-only" type="file" name="picture" accept="image/jpeg,image/png,image/webp" multiple required/>
+			</label>
+			<button class="btn-quiet" type="submit" data-vision-send>Add to my board</button>
+		</form>
+		<form class="drop-links" method="post" action="/vision/pins" data-vision-links>
+			<label class="grow">
+				<span class="sr-only">Pinterest links</span>
+				<textarea class="input" name="link" rows="1" required placeholder="Or paste Pinterest links here" autocomplete="off"></textarea>
+			</label>
+			<button class="btn" type="submit">Add pins</button>
+		</form>
+		<p data-vision-note role="status">You can add several at once.</p>
+	</div>
+	<script src={ asset("js/vision.js") } defer></script>
+	<div data-vision-list>
+		@VisionPictures(d)
+	</div>
+}
+
+templ visionReady(d VisionPage) {
+	<section class="panel vision-ready">
+		if d.Board.Ready {
+			<p>Your board greets you when you open ARETÉ.</p>
+			<a class="btn-quiet" href="/">See it</a>
+			<form method="post" action="/vision/ready">
+				<button class="btn-quiet" type="submit" name="ready" value="0">Take it off the opening page</button>
+			</form>
+		} else {
+			<p>Still arranging it? Take your time. When it’s ready, put it on the page you see first.</p>
+			<form method="post" action="/vision/ready">
+				<button class="btn" type="submit" name="ready" value="1">My board is ready</button>
+			</form>
+		}
+	</section>
+}
+
+templ VisionPictures(d VisionPage) {
+	if len(d.Pictures) == 0 {
+		<p class="empty mt-6">Your board is empty. Add your first picture or pin above.</p>
+	} else {
+		@visionReady(d)
+		if d.Due {
+			<section class="panel vision-ready">
+				<p>Your { d.Month.Format("January") } follow-up is waiting.</p>
+				<a class="btn-quiet" href="/vision/month">Look at your month</a>
+			</section>
+		}
+		<div class="vision-head">
+			<h2 class="h3">{ num(len(d.Pictures)) } of { num(models.VisionLimit) } pictures</h2>
+			<form class="lettering" method="post" action="/vision/lettering" role="group" aria-label="Lettering on your board">
+				<span class="meta">Lettering</span>
+				<button type="submit" name="italic" value="0" aria-pressed={ boolText(!d.Board.Italic) }>Straight</button>
+				<button class="vision-italic" type="submit" name="italic" value="1" aria-pressed={ boolText(d.Board.Italic) }>Italic</button>
+			</form>
+		</div>
+		<ul class={ "vision-list", templ.KV("words-italic", d.Board.Italic) }>
+			for n, p := range d.Pictures {
+				@visionCard(p, n, len(d.Pictures))
+			}
+		</ul>
+	}
+}
+
+templ visionChip(status string) {
+	<span class={ "chip", templ.KV("chip-good", status == "closer" || status == "happened"), templ.KV("chip-bad", status == "stuck") }>{ label(status) }</span>
+}
+
+templ visionCard(p models.VisionPicture, n, total int) {
+	<li id={ "picture-" + p.ID.String() }>
+		@pictureImage(p, n)
+		if p.Caption != "" {
+			<p class="vision-caption">{ p.Caption }</p>
+		}
+		if p.Note != "" {
+			<p class="vision-note">{ p.Note }</p>
+		}
+		<div class="vision-tools">
+			if p.Status != "" {
+				@visionChip(p.Status)
+			}
+			if p.Pin != "" {
+				<a class="btn-tiny" href={ templ.SafeURL(pinterest.PinLink(p.Pin)) } target="_blank" rel="noopener noreferrer">Open on Pinterest</a>
+			}
+		</div>
+		<details class="more vision-edit">
+			<summary>Words, notes and order</summary>
+			<form class="stack-tight" method="post" action={ templ.SafeURL(pictureHref(p)) }>
+				<label class="field">
+					<span>Words under the picture</span>
+					<input class="input" name="caption" value={ p.Caption } maxlength="160" autocomplete="off"/>
+				</label>
+				<label class="field">
+					<span>Notes</span>
+					<textarea class="input" name="note" rows="4" maxlength="2000" placeholder="Why this matters, and what it will take">{ p.Note }</textarea>
+				</label>
+				<button class="btn-quiet" type="submit">Save</button>
+			</form>
+			<div class="vision-tools">
+				<form method="post" action={ templ.SafeURL(pictureHref(p) + "/move") }>
+					if n > 1 {
+						<button class="btn-tiny" name="to" value="first" aria-label={ "Put picture " + num(n+1) + " first" }>First</button>
+					}
+					if n > 0 {
+						<button class="btn-tiny" name="to" value="earlier" aria-label={ "Move picture " + num(n+1) + " earlier" }>Earlier</button>
+					}
+					if n < total-1 {
+						<button class="btn-tiny" name="to" value="later" aria-label={ "Move picture " + num(n+1) + " later" }>Later</button>
+					}
+				</form>
+				@removeButton(pictureHref(p)+"/delete", "picture "+num(n+1)+", its notes and its follow-ups")
+			</div>
+		</details>
+	</li>
+}
+
+templ VisionMonth(d VisionMonthPage) {
+	<header>
+		<h1 class="h1">{ d.Month.Format("January 2006") }</h1>
+		<p class="intro">Look at each picture and be honest: are you closer than last month? Answer only the ones you want to.</p>
+	</header>
+	@visionTabs("month")
+	<nav class="work-steps" aria-label="Move between months">
+		<a class="btn-quiet" href={ templ.SafeURL(VisionMonthHref(d.Month.AddDate(0, -1, 0))) }>{ d.Month.AddDate(0, -1, 0).Format("January") }</a>
+		if d.Month.Before(d.Current) {
+			<a class="btn-quiet" href={ templ.SafeURL(VisionMonthHref(d.Month.AddDate(0, 1, 0))) }>{ d.Month.AddDate(0, 1, 0).Format("January") }</a>
+		}
+	</nav>
+	@formAlert(d.Alert)
+	if len(d.Checks) == 0 {
+		<p class="empty">There were no pictures on your board in { d.Month.Format("January 2006") }.</p>
+		<p class="mt-2"><a class="btn-quiet" href="/vision">Go to your board</a></p>
+	} else {
+		<form method="post" action="/vision/month">
+			<input type="hidden" name="month" value={ d.Month.Format("2006-01") }/>
+			<ul class="vision-checks">
+				for n, c := range d.Checks {
+					@visionCheck(c, n)
+				}
+			</ul>
+			<div class="actions"><button class="btn" type="submit">Save my follow-up</button></div>
+		</form>
+	}
+}
+
+templ visionCheck(c models.VisionCheck, n int) {
+	<li class="panel">
+		@pictureImage(c.Picture, n)
+		<div class="stack-tight">
+			<h2 class="h3">{ pictureAlt(c.Picture, n) }</h2>
+			if c.Last != nil {
+				<p class="vision-last">
+					<b>In { c.Last.Month.Format("January") }</b>
+					@visionChip(c.Last.Status)
+					if c.Last.Next != "" {
+						<span>You planned: { c.Last.Next }</span>
+					}
+				</p>
+			}
+			<label class="field">
+				<span>How is it going?</span>
+				<select class="input" name={ "status-" + c.Picture.ID.String() }>
+					<option value="">Choose one</option>
+					for _, s := range models.VisionStatuses {
+						<option value={ s } selected?={ s == c.Now.Status }>{ label(s) }</option>
+					}
+				</select>
+			</label>
+			@textarea("did-"+c.Picture.ID.String(), "What did you do towards it this month?", c.Now.Did, 2, "", nil)
+			@textarea("next-"+c.Picture.ID.String(), "What’s the next step?", c.Now.Next, 2, "", nil)
+		</div>
+	</li>
+}

@@ -277,6 +277,34 @@ type User struct {
 	UpdatedAt   time.Time
 }
 
+type VisionBoard struct {
+	UserID uuid.UUID
+	Ready  bool
+	Italic bool
+}
+
+type VisionFollowup struct {
+	PictureID uuid.UUID
+	Month     time.Time
+	Status    string
+	Did       string
+	Next      string
+	UpdatedAt time.Time
+}
+
+type VisionPicture struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Caption   string
+	Note      string
+	Pin       string
+	Width     int32
+	Height    int32
+	Image     []byte
+	Position  int32
+	CreatedAt time.Time
+}
+
 type WorkItem struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID

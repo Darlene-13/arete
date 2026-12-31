@@ -45,6 +45,7 @@ type navItem struct{ Key, Href, Label string }
 
 var mainNav = []navItem{
 	{"home", "/command-centre", "Command Centre"},
+	{"vision", "/vision", "Vision Board"},
 	{"tasks", "/tasks", "To-do"},
 	{"work", "/work", "Work Log"},
 	{"focus", "/focus", "Focus"},
@@ -63,6 +64,7 @@ var mainNav = []navItem{
 var toolNav = []navItem{{"search", "/search", "Search"}, {"trash", "/trash", "Trash"}, {"settings", "/settings", "Settings"}}
 
 var labels = map[string]string{
+	"closer": "Moving closer", "not_started": "Not started yet", "stuck": "Stuck", "happened": "It happened",
 	"weight_reps": "Weight and reps", "reps": "Reps only", "time": "Time", "distance_time": "Distance and time", "warmup": "Warm-up", "drop": "Drop set", "failure": "To failure",
 	"stoic": "Daily Stoic", "free": "Free writing", "daily": "Daily entry", "essay_idea": "Essay idea", "research_question": "Research question",
 	"want_to_read": "Want to read", "reading": "Currently reading", "practise": "Practised", "build": "Built", "read": "Read", "watch": "Watched",

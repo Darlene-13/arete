@@ -10,6 +10,7 @@ import (
 
 	"github.com/Darlene-13/arete/internal/config"
 	"github.com/Darlene-13/arete/internal/models"
+	"github.com/Darlene-13/arete/internal/pinterest"
 	"github.com/Darlene-13/arete/internal/postgres"
 	"github.com/Darlene-13/arete/internal/templates"
 )
@@ -29,6 +30,7 @@ type Handlers struct {
 	gym       *models.GymModel
 	focus     *models.FocusModel
 	work      *models.WorkModel
+	vision    *models.VisionModel
 	export    *models.ExportModel
 }
 
@@ -36,7 +38,7 @@ func New(cfg config.Config, log *slog.Logger, store *postgres.Store) *Handlers {
 	return &Handlers{secure: !cfg.Development, log: log,
 		Owner: models.NewOwnerModel(store), entities: models.NewEntityModel(store), journal: models.NewJournalModel(store),
 		notes: models.NewNoteModel(store), goals: models.NewGoalModel(store), chronicle: models.NewChronicleModel(store),
-		library: models.NewLibraryModel(store), learning: models.NewLearningModel(store), global: models.NewGlobalModel(store), gym: models.NewGymModel(store), focus: models.NewFocusModel(store), work: models.NewWorkModel(store), export: models.NewExportModel(store)}
+		library: models.NewLibraryModel(store), learning: models.NewLearningModel(store), global: models.NewGlobalModel(store), gym: models.NewGymModel(store), focus: models.NewFocusModel(store), work: models.NewWorkModel(store), vision: models.NewVisionModel(store, pinterest.New(http.DefaultTransport)), export: models.NewExportModel(store)}
 }
 
 func (h *Handlers) PanicHandler(c *gin.Context) {
