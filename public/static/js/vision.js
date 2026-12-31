@@ -77,6 +77,7 @@ function startVision(zone) {
         const res = await fetch("/vision/pictures");
         if (!res.ok) throw new Error("not loaded");
         list.innerHTML = await res.text();
+        zone.classList.remove("drop-tall");
       } catch {
         stale = "Reload to see them.";
       }

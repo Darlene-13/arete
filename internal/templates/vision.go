@@ -33,6 +33,16 @@ func pictureHref(p models.VisionPicture) string { return "/vision/" + p.ID.Strin
 
 func boolText(b bool) string { return strconv.FormatBool(b) }
 
+func visionSize(n int) string {
+	switch {
+	case n == 1:
+		return "vision-one"
+	case n < 5:
+		return "vision-few"
+	}
+	return ""
+}
+
 func boardClass(n int) string {
 	switch {
 	case n == 1:

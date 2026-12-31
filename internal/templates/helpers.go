@@ -43,22 +43,16 @@ type Page struct {
 
 type navItem struct{ Key, Href, Label string }
 
-var mainNav = []navItem{
-	{"home", "/command-centre", "Command Centre"},
-	{"vision", "/vision", "Vision Board"},
-	{"tasks", "/tasks", "To-do"},
-	{"work", "/work", "Work Log"},
-	{"focus", "/focus", "Focus"},
-	{"journal", "/journal", "Journal"},
-	{"stoic", "/stoic", "Daily Stoic"},
-	{"chronicle", "/chronicle", "Chronicle"},
-	{"goals", "/goals", "Goals"},
-	{"gym", "/gym", "Gym"},
-	{"library", "/library", "Library"},
-	{"global", "/global", "Global Opportunities"},
-	{"engineering", "/engineering/backend", "Software Engineering"},
-	{"learning", "/learning", "Learning Lab"},
-	{"thinking", "/thinking", "Thinker’s Room"},
+type navGroup struct {
+	Name  string
+	Items []navItem
+}
+
+var mainNav = []navGroup{
+	{"Today", []navItem{{"home", "/command-centre", "Command Centre"}, {"tasks", "/tasks", "To-do"}, {"focus", "/focus", "Focus"}, {"work", "/work", "Work Log"}}},
+	{"Becoming", []navItem{{"vision", "/vision", "Vision Board"}, {"goals", "/goals", "Goals"}, {"gym", "/gym", "Gym"}}},
+	{"Reflecting", []navItem{{"journal", "/journal", "Journal"}, {"stoic", "/stoic", "Daily Stoic"}, {"chronicle", "/chronicle", "Chronicle"}, {"thinking", "/thinking", "Thinker’s Room"}}},
+	{"Learning", []navItem{{"learning", "/learning", "Learning Lab"}, {"library", "/library", "Library"}, {"engineering", "/engineering/backend", "Software Engineering"}, {"global", "/global", "Global Opportunities"}}},
 }
 
 var toolNav = []navItem{{"search", "/search", "Search"}, {"trash", "/trash", "Trash"}, {"settings", "/settings", "Settings"}}

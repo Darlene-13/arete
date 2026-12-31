@@ -54,7 +54,7 @@ templ Vision(d VisionPage) {
 		<p class="intro">Pictures of the life you’re becoming ready for, and how you’re getting there.</p>
 	</header>
 	@visionTabs("board")
-	<div class="drop" data-vision>
+	<div class={ "drop", templ.KV("drop-tall", len(d.Pictures) == 0) } data-vision>
 		<form method="post" action="/vision" enctype="multipart/form-data" data-vision-files>
 			<label class="drop-pick">
 				<span class="btn">Choose pictures</span>
@@ -98,13 +98,15 @@ templ VisionPictures(d VisionPage) {
 	if len(d.Pictures) == 0 {
 		<p class="empty mt-6">Your board is empty. Add your first picture or pin above.</p>
 	} else {
-		@visionReady(d)
-		if d.Due {
-			<section class="panel vision-ready">
-				<p>Your { d.Month.Format("January") } follow-up is waiting.</p>
-				<a class="btn-quiet" href="/vision/month">Look at your month</a>
-			</section>
-		}
+		<div class="vision-bars">
+			@visionReady(d)
+			if d.Due {
+				<section class="panel vision-ready">
+					<p>Your { d.Month.Format("January") } follow-up is waiting.</p>
+					<a class="btn-quiet" href="/vision/month">Look at your month</a>
+				</section>
+			}
+		</div>
 		<div class="vision-head">
 			<h2 class="h3">{ num(len(d.Pictures)) } of { num(models.VisionLimit) } pictures</h2>
 			<form class="lettering" method="post" action="/vision/lettering" role="group" aria-label="Lettering on your board">
@@ -113,7 +115,7 @@ templ VisionPictures(d VisionPage) {
 				<button class="vision-italic" type="submit" name="italic" value="1" aria-pressed={ boolText(d.Board.Italic) }>Italic</button>
 			</form>
 		</div>
-		<ul class={ "vision-list", templ.KV("words-italic", d.Board.Italic) }>
+		<ul class={ "vision-list", visionSize(len(d.Pictures)), templ.KV("words-italic", d.Board.Italic) }>
 			for n, p := range d.Pictures {
 				@visionCard(p, n, len(d.Pictures))
 			}
@@ -128,48 +130,50 @@ templ visionChip(status string) {
 templ visionCard(p models.VisionPicture, n, total int) {
 	<li id={ "picture-" + p.ID.String() }>
 		@pictureImage(p, n)
-		if p.Caption != "" {
-			<p class="vision-caption">{ p.Caption }</p>
-		}
-		if p.Note != "" {
-			<p class="vision-note">{ p.Note }</p>
-		}
-		<div class="vision-tools">
-			if p.Status != "" {
-				@visionChip(p.Status)
+		<div class="vision-words">
+			if p.Caption != "" {
+				<p class="vision-caption">{ p.Caption }</p>
 			}
-			if p.Pin != "" {
-				<a class="btn-tiny" href={ templ.SafeURL(pinterest.PinLink(p.Pin)) } target="_blank" rel="noopener noreferrer">Open on Pinterest</a>
+			if p.Note != "" {
+				<p class="vision-note">{ p.Note }</p>
 			}
-		</div>
-		<details class="more vision-edit">
-			<summary>Words, notes and order</summary>
-			<form class="stack-tight" method="post" action={ templ.SafeURL(pictureHref(p)) }>
-				<label class="field">
-					<span>Words under the picture</span>
-					<input class="input" name="caption" value={ p.Caption } maxlength="160" autocomplete="off"/>
-				</label>
-				<label class="field">
-					<span>Notes</span>
-					<textarea class="input" name="note" rows="4" maxlength="2000" placeholder="Why this matters, and what it will take">{ p.Note }</textarea>
-				</label>
-				<button class="btn-quiet" type="submit">Save</button>
-			</form>
 			<div class="vision-tools">
-				<form method="post" action={ templ.SafeURL(pictureHref(p) + "/move") }>
-					if n > 1 {
-						<button class="btn-tiny" name="to" value="first" aria-label={ "Put picture " + num(n+1) + " first" }>First</button>
-					}
-					if n > 0 {
-						<button class="btn-tiny" name="to" value="earlier" aria-label={ "Move picture " + num(n+1) + " earlier" }>Earlier</button>
-					}
-					if n < total-1 {
-						<button class="btn-tiny" name="to" value="later" aria-label={ "Move picture " + num(n+1) + " later" }>Later</button>
-					}
-				</form>
-				@removeButton(pictureHref(p)+"/delete", "picture "+num(n+1)+", its notes and its follow-ups")
+				if p.Status != "" {
+					@visionChip(p.Status)
+				}
+				if p.Pin != "" {
+					<a class="btn-tiny" href={ templ.SafeURL(pinterest.PinLink(p.Pin)) } target="_blank" rel="noopener noreferrer">Open on Pinterest</a>
+				}
 			</div>
-		</details>
+			<details class="more vision-edit">
+				<summary>Words, notes and order</summary>
+				<form class="stack-tight" method="post" action={ templ.SafeURL(pictureHref(p)) }>
+					<label class="field">
+						<span>Words under the picture</span>
+						<input class="input" name="caption" value={ p.Caption } maxlength="160" autocomplete="off"/>
+					</label>
+					<label class="field">
+						<span>Notes</span>
+						<textarea class="input" name="note" rows="4" maxlength="2000" placeholder="Why this matters, and what it will take">{ p.Note }</textarea>
+					</label>
+					<button class="btn-quiet" type="submit">Save</button>
+				</form>
+				<div class="vision-tools">
+					<form method="post" action={ templ.SafeURL(pictureHref(p) + "/move") }>
+						if n > 1 {
+							<button class="btn-tiny" name="to" value="first" aria-label={ "Put picture " + num(n+1) + " first" }>First</button>
+						}
+						if n > 0 {
+							<button class="btn-tiny" name="to" value="earlier" aria-label={ "Move picture " + num(n+1) + " earlier" }>Earlier</button>
+						}
+						if n < total-1 {
+							<button class="btn-tiny" name="to" value="later" aria-label={ "Move picture " + num(n+1) + " later" }>Later</button>
+						}
+					</form>
+					@removeButton(pictureHref(p)+"/delete", "picture "+num(n+1)+", its notes and its follow-ups")
+				</div>
+			</details>
+		</div>
 	</li>
 }
 
