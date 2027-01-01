@@ -93,6 +93,10 @@ templ BookEditor(f BookForm) {
 		<input type="hidden" name="version" value={ num(int(f.In.Version)) }/>
 		@input(field{Name: "title", Label: "Title", Value: f.In.Title, Required: true}, f.Errors)
 		@input(field{Name: "author", Label: "Author", Value: f.In.Author}, f.Errors)
+		<div class="stack" id="why">
+			@textarea("why", "Why are you reading this?", f.In.Why, 3, "What made you pick it up, and why now.", f.Errors)
+			@textarea("aims", "What do you want to learn or achieve?", f.In.Aims, 3, "What should be different once you’ve finished it.", f.Errors)
+		</div>
 		<div class="pair">
 			@input(field{Name: "category", Label: "Category", Value: f.In.Category, List: "categories", Hint: "Pick one or type your own."}, f.Errors)
 			@choose("status", "Status", f.In.Status, models.BookStatuses)
@@ -161,6 +165,25 @@ templ BookRead(d BookReadData) {
 			</div>
 		</div>
 	</header>
+	<section class="panel book-why" aria-labelledby="why-title">
+		<div class="panel-head">
+			<h2 class="h3" id="why-title">My why</h2>
+			if d.Book.Why+d.Book.Aims != "" {
+				<a class="btn-tiny" href={ templ.SafeURL("/library/" + d.Book.ID.String() + "/edit#why") }>Edit</a>
+			}
+		</div>
+		if d.Book.Why+d.Book.Aims == "" {
+			<p class="empty">You haven’t said yet. A clear reason makes it easier to keep going, and to know what to look for.</p>
+			<p class="mt-2"><a class="btn-quiet" href={ templ.SafeURL("/library/" + d.Book.ID.String() + "/edit#why") }>Write my why</a></p>
+		}
+		if d.Book.Why != "" {
+			<p class="book-reason">{ d.Book.Why }</p>
+		}
+		if d.Book.Aims != "" {
+			<h3>What I want to learn or achieve</h3>
+			<p class="book-reason">{ d.Book.Aims }</p>
+		}
+	</section>
 	<div class="halves">
 		<section class="panel" aria-labelledby="notes-title">
 			<div class="panel-head">

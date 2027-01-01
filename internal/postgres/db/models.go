@@ -26,6 +26,8 @@ type Book struct {
 	StartedDay   *time.Time
 	CompletedDay *time.Time
 	Rating       *int16
+	Why          string
+	Aims         string
 }
 
 type Chronicle struct {

@@ -29,7 +29,7 @@ func (q *Queries) DeleteReadingSession(ctx context.Context, arg DeleteReadingSes
 }
 
 const getBook = `-- name: GetBook :one
-SELECT e.id, e.title, e.version, e.created_at, e.updated_at, b.author, b.category, b.status, b.page_count, b.started_day, b.completed_day, b.rating,
+SELECT e.id, e.title, e.version, e.created_at, e.updated_at, b.author, b.category, b.status, b.page_count, b.started_day, b.completed_day, b.rating, b.why, b.aims,
   coalesce((SELECT r.end_page FROM reading_sessions r WHERE r.book_id = b.id AND r.end_page IS NOT NULL ORDER BY r.day DESC, r.id DESC LIMIT 1), 0)::int AS current_page
 FROM books b JOIN entities e ON e.id = b.id WHERE e.id = $1 AND e.user_id = $2 AND e.deleted_at IS NULL
 `
@@ -52,6 +52,8 @@ type GetBookRow struct {
 	StartedDay   *time.Time
 	CompletedDay *time.Time
 	Rating       *int16
+	Why          string
+	Aims         string
 	CurrentPage  int32
 }
 
@@ -71,13 +73,15 @@ func (q *Queries) GetBook(ctx context.Context, arg GetBookParams) (GetBookRow, e
 		&i.StartedDay,
 		&i.CompletedDay,
 		&i.Rating,
+		&i.Why,
+		&i.Aims,
 		&i.CurrentPage,
 	)
 	return i, err
 }
 
 const insertBook = `-- name: InsertBook :exec
-INSERT INTO books (id, author, category, status, page_count, started_day, completed_day, rating) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO books (id, author, category, status, page_count, started_day, completed_day, rating, why, aims) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertBookParams struct {
@@ -89,6 +93,8 @@ type InsertBookParams struct {
 	StartedDay   *time.Time
 	CompletedDay *time.Time
 	Rating       *int16
+	Why          string
+	Aims         string
 }
 
 func (q *Queries) InsertBook(ctx context.Context, arg InsertBookParams) error {
@@ -101,6 +107,8 @@ func (q *Queries) InsertBook(ctx context.Context, arg InsertBookParams) error {
 		arg.StartedDay,
 		arg.CompletedDay,
 		arg.Rating,
+		arg.Why,
+		arg.Aims,
 	)
 	return err
 }
@@ -265,7 +273,7 @@ func (q *Queries) StartBookIfWaiting(ctx context.Context, arg StartBookIfWaiting
 }
 
 const updateBook = `-- name: UpdateBook :exec
-UPDATE books SET author = $2, category = $3, status = $4, page_count = $5, started_day = $6, completed_day = $7, rating = $8 WHERE id = $1
+UPDATE books SET author = $2, category = $3, status = $4, page_count = $5, started_day = $6, completed_day = $7, rating = $8, why = $9, aims = $10 WHERE id = $1
 `
 
 type UpdateBookParams struct {
@@ -277,6 +285,8 @@ type UpdateBookParams struct {
 	StartedDay   *time.Time
 	CompletedDay *time.Time
 	Rating       *int16
+	Why          string
+	Aims         string
 }
 
 func (q *Queries) UpdateBook(ctx context.Context, arg UpdateBookParams) error {
@@ -289,6 +299,8 @@ func (q *Queries) UpdateBook(ctx context.Context, arg UpdateBookParams) error {
 		arg.StartedDay,
 		arg.CompletedDay,
 		arg.Rating,
+		arg.Why,
+		arg.Aims,
 	)
 	return err
 }

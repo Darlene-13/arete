@@ -622,6 +622,10 @@
   .cover-author { font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; }
   .cover-0 { background: #4a3226; } .cover-1 { background: #37442f; } .cover-2 { background: #6d4a2c; } .cover-3 { background: #3a3633; } .cover-4 { background: #59623c; }
   .book-head { display: grid; gap: 2rem; }
+  .book-why { margin-top: 2rem; }
+  #why { scroll-margin-top: 1.5rem; }
+  .book-why h3 { margin-top: 1.25rem; font-weight: 600; }
+  .book-reason { margin-top: .5rem; max-width: 46rem; white-space: pre-line; overflow-wrap: anywhere; }
   .cover-large { width: 10.5rem; }
   .book-head .meta { margin-top: .5rem; } .book-head .progress { max-width: 20rem; margin-top: .75rem; }
   @media (min-width: 40rem) { .book-head { grid-template-columns: 10.5rem 1fr; } }

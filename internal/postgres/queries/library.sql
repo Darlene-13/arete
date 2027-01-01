@@ -1,11 +1,11 @@
 -- name: InsertBook :exec
-INSERT INTO books (id, author, category, status, page_count, started_day, completed_day, rating) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+INSERT INTO books (id, author, category, status, page_count, started_day, completed_day, rating, why, aims) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
 
 -- name: UpdateBook :exec
-UPDATE books SET author = $2, category = $3, status = $4, page_count = $5, started_day = $6, completed_day = $7, rating = $8 WHERE id = $1;
+UPDATE books SET author = $2, category = $3, status = $4, page_count = $5, started_day = $6, completed_day = $7, rating = $8, why = $9, aims = $10 WHERE id = $1;
 
 -- name: GetBook :one
-SELECT e.id, e.title, e.version, e.created_at, e.updated_at, b.author, b.category, b.status, b.page_count, b.started_day, b.completed_day, b.rating,
+SELECT e.id, e.title, e.version, e.created_at, e.updated_at, b.author, b.category, b.status, b.page_count, b.started_day, b.completed_day, b.rating, b.why, b.aims,
   coalesce((SELECT r.end_page FROM reading_sessions r WHERE r.book_id = b.id AND r.end_page IS NOT NULL ORDER BY r.day DESC, r.id DESC LIMIT 1), 0)::int AS current_page
 FROM books b JOIN entities e ON e.id = b.id WHERE e.id = $1 AND e.user_id = $2 AND e.deleted_at IS NULL;
 

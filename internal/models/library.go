@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,7 @@ type BookInput struct {
 	ID                 uuid.UUID
 	Title, Author      string
 	Category, Status   string
+	Why, Aims          string
 	Pages              *int32
 	Started, Completed *time.Time
 	Rating             *int16
@@ -40,14 +42,17 @@ func NewLibraryModel(store *postgres.Store) *LibraryModel { return &LibraryModel
 
 func (in *BookInput) prepare(today time.Time) (EntityDraft, error) {
 	in.Title, in.Author, in.Category = strings.TrimSpace(in.Title), strings.TrimSpace(in.Author), strings.TrimSpace(in.Category)
+	in.Why, in.Aims = strings.TrimSpace(in.Why), strings.TrimSpace(in.Aims)
 	if in.Category == "" {
 		in.Category = "Other"
 	}
-	d := EntityDraft{ID: in.ID, Kind: KindBook, Title: in.Title, Body: in.Author + "\n" + in.Category, Tags: in.Tags}
+	d := EntityDraft{ID: in.ID, Kind: KindBook, Title: in.Title, Body: strings.TrimSpace(strings.Join([]string{in.Author, in.Category, in.Why, in.Aims}, "\n")), Tags: in.Tags}
 	v := fault.Invalid{}
 	d.Check(v, true)
 	v.Add(len(in.Author) > 300, "author", "Keep the author under 300 characters.")
 	v.Add(len(in.Category) > 80, "category", "Keep the category under 80 characters.")
+	v.Add(utf8.RuneCountInString(in.Why) > 2000, "why", "Keep your reason under 2,000 characters.")
+	v.Add(utf8.RuneCountInString(in.Aims) > 2000, "aims", "Keep this under 2,000 characters.")
 	v.Add(!slices.Contains(BookStatuses, in.Status), "status", "Choose a reading status.")
 	v.Add(in.Pages != nil && (*in.Pages < 1 || *in.Pages > 100_000), "pages", "Enter the number of pages.")
 	v.Add(in.Rating != nil && (*in.Rating < 1 || *in.Rating > 5), "rating", "Ratings run from 1 to 5.")
@@ -69,7 +74,7 @@ func (s *LibraryModel) Create(ctx context.Context, u Owner, in BookInput) (uuid.
 			return err
 		}
 		return q.InsertBook(ctx, db.InsertBookParams{ID: in.ID, Author: in.Author, Category: in.Category, Status: in.Status,
-			PageCount: in.Pages, StartedDay: in.Started, CompletedDay: in.Completed, Rating: in.Rating})
+			PageCount: in.Pages, StartedDay: in.Started, CompletedDay: in.Completed, Rating: in.Rating, Why: in.Why, Aims: in.Aims})
 	})
 }
 
@@ -83,7 +88,7 @@ func (s *LibraryModel) Update(ctx context.Context, u Owner, in BookInput) error 
 			return err
 		}
 		return q.UpdateBook(ctx, db.UpdateBookParams{ID: in.ID, Author: in.Author, Category: in.Category, Status: in.Status,
-			PageCount: in.Pages, StartedDay: in.Started, CompletedDay: in.Completed, Rating: in.Rating})
+			PageCount: in.Pages, StartedDay: in.Started, CompletedDay: in.Completed, Rating: in.Rating, Why: in.Why, Aims: in.Aims})
 	})
 }
 

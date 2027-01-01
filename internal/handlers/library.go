@@ -29,7 +29,7 @@ func (h *Handlers) BookNewHandler(c *gin.Context) error {
 }
 
 func bookInput(f *form) models.BookInput {
-	return models.BookInput{Title: f.text("title"), Author: f.text("author"), Category: f.text("category"), Status: f.text("status"), Pages: f.number("pages"),
+	return models.BookInput{Title: f.text("title"), Author: f.text("author"), Category: f.text("category"), Status: f.text("status"), Why: f.text("why"), Aims: f.text("aims"), Pages: f.number("pages"),
 		Rating: f.small("rating"), Started: f.day("started"), Completed: f.day("completed"), Tags: models.ParseTags(f.text("tags")), Version: f.version()}
 }
 
@@ -88,7 +88,7 @@ func (h *Handlers) BookEditHandler(c *gin.Context) error {
 	path := "/library/" + id.String()
 	return h.show(c, "Edit book", "library", templates.BookEditor(templates.BookForm{Action: path, Cancel: path, Tags: strings.Join(tags, ", "),
 		In: models.BookInput{Title: b.Title, Author: b.Author, Category: b.Category, Status: b.Status, Pages: b.PageCount, Started: b.StartedDay,
-			Completed: b.CompletedDay, Rating: b.Rating, Version: b.Version}}))
+			Completed: b.CompletedDay, Rating: b.Rating, Why: b.Why, Aims: b.Aims, Version: b.Version}}))
 }
 
 func (h *Handlers) BookUpdateHandler(c *gin.Context) error {
